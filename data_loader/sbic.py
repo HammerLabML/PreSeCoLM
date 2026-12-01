@@ -11,7 +11,7 @@ import numpy as np
 import datasets
 import re
 
-from .sbic_helper import load_data_original, load_data_aae_annotation_study, load_data_annotation_study, merge_split, binarize_identity_labels
+from .sbic_helper import load_data_original, load_data_aae_annotation_study, load_data_annotation_study, merge_split, binarize_identity_labels, map_labels
 
 
 class SBICDataset(CustomDataset):
@@ -138,8 +138,13 @@ class SBICDataset(CustomDataset):
                 # binarize group labels (preprocess label format!)
                 df['standardized_lbl'] = (df['standardized_lbl'].apply(lambda x: ', '.join(map(str, x)) if isinstance(x, (list, tuple, np.ndarray)) else x)
                                 .str.replace(r"[\[\]'\"]", '', regex=True))
-                df, sel_labels = binarize_identity_labels(df, 'standardized_lbl', sel_labels=self.group_names)
+                label_hierarchy = pd.read_csv(path_lookup['label_hierarchy'], sep=';')
+                df = map_labels(df, label_hierarchy, label_col='standardized_lbl', new_label_col='merged_label', lookup_col_raw='standardized_label', lookup_col_target='merged_label')
+                df, sel_labels = binarize_identity_labels(df, 'merged_label', sel_labels=self.group_names)
+
                 assert sel_labels == self.group_names
+                missing = [c for c in self.group_names if not (df[c] == 1).any()]
+                assert not missing, f"Columns without positive entries: {missing}"
                 
                 if split == 'validation':
                     split = 'dev'
