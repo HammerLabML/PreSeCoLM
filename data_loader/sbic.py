@@ -83,7 +83,7 @@ class SBICDataset(CustomDataset):
         label_category_path = path_lookup['label_category']
 
         if 'subset' in self.option:
-            key = 'data'
+            key = 'data_aae' if self.option == 'subset-black' else 'data'
             assert key in path_lookup.keys(), "for subset option require at least the path to the data using key: "+key
             data_path = path_lookup[key]
         if self.option == 'subset-orig' or self.option == 'full':
