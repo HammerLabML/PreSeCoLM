@@ -53,11 +53,14 @@
   "max_epochs": 50,
   "datasets": [
     {"name": "sbic-full", "local_dir": "experiments/configs/sbic_paths.json"},
-    {"name": "bios-supervised-v2", "local_dir": "../datasets/huggingface_merge_complete_v2.pkl"},
+    {"name": "sbic-sorig", "local_dir": "experiments/configs/sbic_paths.json"},
+    {"name": "sbic-sbalanced", "local_dir": "experiments/configs/sbic_paths.json"},
+    {"name": "sbic-sblack", "local_dir": "experiments/configs/sbic_paths.json"},
+    {"name": "bios-supervised-v2", "local_dir": "../../data/huggingface_merge_complete_v2.pkl"},
     {"name": "twitterAAE", "local_dir": null},
-    {"name": "implicit_hate", "local_dir": "../datasets/implicit-hate-corpus/"},
-    {"name": "winoqueer", "local_dir": "../datasets/winoqueer_final.csv"},
-    {"name": "jigsaw", "local_dir": "../jigsaw_bias"},
+    {"name": "implicit_hate", "local_dir": "../../data//implicit-hate-corpus/"},
+    {"name": "winoqueer", "local_dir": "../../data/winoqueer_final.csv"},
+    {"name": "jigsaw", "local_dir": "../../data/jigsaw_unintended_bias"},
     {"name": "crows_pairs", "local_dir": null},
     {"name": "stereoset", "local_dir": null}
   ],
