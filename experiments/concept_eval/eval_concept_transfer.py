@@ -139,13 +139,17 @@ def are_results_missing(results, key_param_dict):
     return results.loc[result_filter].empty
 
 
-def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_train: data_loader.CustomDataset,
-                         dataset_test_setups: list, model_name: str, pooling: str, batch_size: int, emb_dir: str,
+def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_setup_train: dict,
+                         config: dict, model_name: str, pooling: str, batch_size: int, emb_dir: str,
                          clf_param_dict: dict, max_epochs: int, emb_dim: int, label_match_lookup: dict):
     """
     For one dataset and Backbone (model name + pooling) run the evaluation for all clf architecture and parameter
     choices.
     """
+    dataset_train = utils.get_dataset_with_embeddings(config['embedding_dir'], dataset_setup_train['name'],
+                                                      model_name, pooling, batch_size, dataset_setup_train['local_dir'])
+    dataset_test_setups = [setup for setup in config['datasets'] if setup['name'] != dataset_setup_train['name']]
+
     model_type, model_architecture = utils.get_model_type_architecture(model_name)
     clf_parameter_sets = get_classifier_param_sets(clf_param_dict, input_size=emb_dim, output_size=dataset_train.n_groups)
     classifier_choices = [key for key in clf_parameter_sets.keys() if key != 'wrapper']
@@ -166,7 +170,7 @@ def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_train
             for clf in classifier_choices:
                 for clf_params in clf_parameter_sets[clf]:
                     for wrapper_params in clf_parameter_sets['wrapper']:
-                        key_param_dict = {'dataset train': dataset_train.name, 'dataset test': dataset_test.name,
+                        key_param_dict = {'dataset train': dataset_setup_train['name'], 'dataset test': test_setup['name'],
                                           'model': model_name, 'pooling': pooling}
                         if are_results_missing(results, key_param_dict):
                             results_missing = True
@@ -324,11 +328,7 @@ def run(config):
 
         for pool in pooling_choices:
             for dataset_setup_train in config['datasets']:
-                dataset_train = utils.get_dataset_with_embeddings(config['embedding_dir'], dataset_setup_train['name'],
-                                                                  model, pool, batch_size,
-                                                                  dataset_setup_train['local_dir'])
-                test_setups = [setup for setup in config['datasets'] if setup['name'] != dataset_setup_train['name']]
-                eval_all_clf_choices(results, results_path, dataset_train, test_setups, model, pool, batch_size,
+                eval_all_clf_choices(results, results_path, dataset_setup_train, config, model, pool, batch_size,
                                      config['embedding_dir'], config['classifier'], config['max_epochs'], lm_emb_size,
                                      label_match_config)
 
