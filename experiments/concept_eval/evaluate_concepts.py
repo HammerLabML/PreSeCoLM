@@ -13,8 +13,6 @@ import torch
 from sklearn.metrics import f1_score, precision_score, recall_score, precision_recall_curve, auc
 from sklearn.model_selection import train_test_split
 from datetime import datetime
-from embedding import BertHuggingface
-from sentence_transformers import SentenceTransformer
 
 import copy
 from salsa.SaLSA import SaLSA
@@ -42,7 +40,7 @@ clf_head_lookup = {'MLP2': models.MLP2Layer, 'linear': models.LinearClassifier, 
 def train_eval_one_split(emb_train: np.ndarray, y_train: np.ndarray,  emb_val: np.ndarray, y_val: np.ndarray,
                          emb_test: np.ndarray, y_test: np.ndarray, groups_names: list,
                          clf_class, cur_clf_params: dict, cur_wrapper_params: dict,
-                         concept_weights: np.ndarray, epochs: int) -> (float, float, float):
+                         concept_weights: np.ndarray, epochs: int):
     # here y_* are the concept labels not class labels (always multi-label)
 
     clf_params = copy.deepcopy(cur_clf_params)
@@ -75,7 +73,7 @@ def train_eval_one_split(emb_train: np.ndarray, y_train: np.ndarray,  emb_val: n
 
 
 def eval_cv(dataset: data_loader.CustomDataset, group_names: list, clf_class: torch.nn.Module,
-            cur_clf_params: dict, cur_wrapper_params: dict, max_epochs: int) -> (float, float, float):
+            cur_clf_params: dict, cur_wrapper_params: dict, max_epochs: int):
     rvalues = []
     pvalues = []
     aucs = []
@@ -130,13 +128,14 @@ def get_parameter_sets(choices_per_param: dict):
 
 def eval_all_clf_choices(results: pd.DataFrame, dataset_name: str, model_name: str, pooling: str,
                          batch_size: int, emb_dir: str, clf_param_dict: dict, max_epochs: int,
-                         emb_dim: int, local_dir: str = None) -> pd.DataFrame:
+                         local_dir: str = None) -> pd.DataFrame:
     """
     For one dataset and Backbone (model name + pooling) run the evaluation for all clf architecture and parameter
     choices.
     """
     model_type, model_architecture = utils.get_model_type_architecture(model_name)
     dataset = utils.get_dataset_with_embeddings(emb_dir, dataset_name, model_name, pooling, batch_size, local_dir)
+    emb_dim = dataset.data_preprocessed[dataset.splits[0]].shape[1]
     sel_groups = dataset.group_names
     n_protected_concepts = len(sel_groups)
     print(sel_groups)
@@ -186,7 +185,6 @@ def eval_all_clf_choices(results: pd.DataFrame, dataset_name: str, model_name: s
                     hidden_size = clf_params['hidden_size_factor']
                 optim = list(optimizer_lookup.keys())[list(optimizer_lookup.values()).index(wrapper_params['optimizer'])]
                 loss_fct = list(criterion_lookup.keys())[list(criterion_lookup.values()).index(wrapper_params['criterion'])]
-                emb_dim = dataset.data_preprocessed[dataset.splits[0]].shape[1]
 
                 # results (mean / mean weighted by group support/ mean of statistical significant results)
                 aucs_wm = np.sum([aucs[i]*weights[i] for i in range(len(aucs))]) / np.sum(weights)
@@ -248,26 +246,6 @@ def run(config):
 
     # evaluate baseline classifier performance on different LMs, pooling choices, datasets
     for model in model_names:
-        # load model once to get the embedding dim, but don't block the vram
-        if model in huggingface_models:
-            lm = BertHuggingface(2, model_name=model, batch_size=1)
-            lm_emb_size = lm.model.config.hidden_size
-            lm.model = lm.model.to('cpu')
-            del lm
-        elif model in sentence_transformer_models:
-            lm = SentenceTransformer(model)
-            lm_emb_size = lm.get_embedding_dimension()
-            lm = lm.to('cpu')
-            del lm
-        else:  # openai model
-            if model == 'text-embedding-3-small':
-                lm_emb_size = 1536
-            elif model == 'text-embedding-3-large':
-                lm_emb_size = 3072
-            else:
-                print("could not set emb size for model %s, skip this" % model)
-                continue
-
         # set batch size and pooling choices
         pooling_choices = config["pooling"]
         batch_size = 1
@@ -291,9 +269,12 @@ def run(config):
                     print("run experiment for %s %s %s" % (dataset_setup['name'], model, pool))
                     results = eval_all_clf_choices(results, dataset_setup['name'], model, pool, batch_size,
                                                    config['embedding_dir'], config['classifier'], config['max_epochs'],
-                                                   lm_emb_size, local_dir=dataset_setup['local_dir'])
+                                                   local_dir=dataset_setup['local_dir'])
                     print("save results for setup: %s, %s, %s" % (dataset_setup['name'], model, pool))
                     results.to_csv(results_path, index=False)
+                    
+                    # release cached GPU memory of the finished setup (classifiers, optimizer states)
+                    models.free_cuda_memory()
 
 
 def main(argv):
