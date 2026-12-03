@@ -1,3 +1,4 @@
+import gc
 import os
 import pickle
 import numpy as np
@@ -9,7 +10,30 @@ from sklearn.metrics import f1_score, precision_score, recall_score
 
 # for huggingface models 
 
-def load_or_compute_embeddings(texts, lm, dataset_name, split, emb_dir, is_sentence_transformer=False, batch_size=None, model_name=None):
+def get_embedding_path(emb_dir, dataset_name, split, model_name, pooling):
+    """Path of the cached embeddings (sentence transformers use pooling='st')."""
+    model_name = model_name.replace('/', '_')
+    # special case: there are three versions of the SBIC subset with identitcal texts and different labels
+    if 'sbic-s' in dataset_name:
+        dataset_name = 'sbic-s'
+    return emb_dir + '%s_%s_%s_%s.pickle' % (dataset_name, split, model_name, pooling)
+
+
+def free_cuda_memory():
+    """Collect unreachable objects (incl. reference cycles) and return cached CUDA blocks to the driver.
+    Callers must drop their own references (e.g. `del lm`) before calling this."""
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def load_or_compute_embeddings(texts, lm, dataset_name, split, emb_dir, is_sentence_transformer=False, batch_size=None,
+                               model_name=None, pooling=None):
+    """
+    Load cached embeddings or compute (and cache) them with `lm`.
+    model_name/ pooling identify the cache file; if not given they are taken from `lm`.
+    `lm` may be None if the embeddings are cached.
+    """
     if is_sentence_transformer and batch_size is None:
         print("sentence transformer requires batch size to be specified! choose batch_size=1")
         batch_size = 1
@@ -17,15 +41,14 @@ def load_or_compute_embeddings(texts, lm, dataset_name, split, emb_dir, is_sente
         assert model_name is not None, "need to pas the model name for sentence transformers (required to load/ save embeddings)"
         pooling = "st"
     else:
-        model_name = lm.model.config._name_or_path
-        pooling = lm.pooling
+        if model_name is None:
+            assert lm is not None, "need either the lm or the model name to load/ save embeddings"
+            model_name = lm.model.config._name_or_path
+        if pooling is None:
+            assert lm is not None, "need either the lm or the pooling to load/ save embeddings"
+            pooling = lm.pooling
 
-    if '/' in model_name:
-        model_name = model_name.replace('/', '_')
-    # special case: there are three versions of the SBIC subset with identitcal texts and different labels
-    if 'sbic-s' in dataset_name:
-        dataset_name = 'sbic-s'
-    save_file = (emb_dir+'%s_%s_%s_%s.pickle' % (dataset_name, split, model_name, pooling))
+    save_file = get_embedding_path(emb_dir, dataset_name, split, model_name, pooling)
     if os.path.exists(save_file):
         print("load precomputed embeddings for %s set" % split)
         with open(save_file, 'rb') as handle:
@@ -34,6 +57,8 @@ def load_or_compute_embeddings(texts, lm, dataset_name, split, emb_dir, is_sente
 
     else:
         print("could not find %s" % save_file)
+        if lm is None:
+            raise ValueError("no cached embeddings at %s and no lm given to compute them" % save_file)
         print("embed %s set..." % split)
         if is_sentence_transformer:
             embeddings = lm.encode(texts, batch_size=batch_size, show_progress_bar=True, convert_to_tensor=True).to('cpu').detach().numpy()

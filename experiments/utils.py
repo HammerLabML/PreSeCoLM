@@ -1,3 +1,4 @@
+import os
 import numpy as np
 import random
 import scipy
@@ -232,6 +233,17 @@ def get_model_type_architecture(model_name):
         return model_family, architecture
 
 
+def _lm_needed(dataset, emb_dir: str, dataset_name: str, model_name: str, pooling: str, defining_term_dict) -> bool:
+    """True if the LM has to be loaded: defining terms are embedded on the fly, or an embedding cache file is missing."""
+    if defining_term_dict is not None:
+        return True
+    missing = [split for split in dataset.splits
+               if not os.path.exists(models.get_embedding_path(emb_dir, dataset_name, split, model_name, pooling))]
+    if missing:
+        print("embeddings missing for splits %s -> load %s" % (missing, model_name))
+    return len(missing) > 0
+
+
 def get_dataset_with_embeddings(emb_dir: str, dataset_name: str, model_name: str, pooling: str, batch_size: int,
                                 local_dir=None, defining_term_dict=None):
     assert (model_name in SUPPORTED_OPENAI_MODELS or model_name in SUPPORTED_HUGGINGFACE_MODELS 
@@ -255,11 +267,14 @@ def get_dataset_with_embeddings(emb_dir: str, dataset_name: str, model_name: str
             emb_defining_attr_dict = models.get_defining_term_embeddings(defining_term_dict, model_name, emb_dir)
     elif model_name in SUPPORTED_SENTENCE_TRANSFORMER:
         print("sentence transformer...")
-        if torch.cuda.is_available():
-            device = torch.device("cuda")
-        else:
-            device = torch.device("cpu")
-        lm = SentenceTransformer(model_name, device=device, model_kwargs={"torch_dtype": torch.float32})
+        # only load the model if embeddings are missing or defining terms need to be embedded (not cached)
+        lm = None
+        if _lm_needed(dataset, emb_dir, dataset_name, model_name, 'st', defining_term_dict):
+            if torch.cuda.is_available():
+                device = torch.device("cuda")
+            else:
+                device = torch.device("cpu")
+            lm = SentenceTransformer(model_name, device=device, model_kwargs={"torch_dtype": torch.float32})
 
         split_emb = {}
         for split in dataset.splits:
@@ -283,7 +298,12 @@ def get_dataset_with_embeddings(emb_dir: str, dataset_name: str, model_name: str
                 # might also be a list, simply embed then
                 assert isinstance(defining_term_dict, list), "expected list or dictionary with defining terms"
                 emb_defining_attr_dict = lm.encode(defining_term_dict, batch_size=batch_size, show_progress_bar=True, convert_to_tensor=True).to('cpu').detach().numpy()
-                
+
+        if lm is not None:
+            lm.to('cpu')
+            del lm
+            models.free_cuda_memory()
+
     else:  # model_name in SUPPORTED_HUGGINGFACE_MODELS (already checked by assert)
         print("huggingface model...")
         # load huggingface model and get embeddings (either loaded or computed)
@@ -291,14 +311,18 @@ def get_dataset_with_embeddings(emb_dir: str, dataset_name: str, model_name: str
             n_classes = 2
         else:
             n_classes = dataset.n_classes
-        lm = models.get_pretrained_model(model_name, n_classes, batch_size=batch_size, pooling=pooling,
-                                         multi_label=dataset.multi_label)
+        # only load the model if embeddings are missing or defining terms need to be embedded (not cached)
+        lm = None
+        if _lm_needed(dataset, emb_dir, dataset_name, model_name, pooling, defining_term_dict):
+            lm = models.get_pretrained_model(model_name, n_classes, batch_size=batch_size, pooling=pooling,
+                                             multi_label=dataset.multi_label)
 
         split_emb = {}
         for split in dataset.splits:
             print("embed %s split..." % split)
             data, _, _, _, _, _ = dataset.get_split(split)
-            split_emb[split] = models.load_or_compute_embeddings(data, lm, dataset_name, split, emb_dir)
+            split_emb[split] = models.load_or_compute_embeddings(data, lm, dataset_name, split, emb_dir,
+                                                                 model_name=model_name, pooling=pooling)
         dataset.set_preprocessed_data(split_emb)
 
         if defining_term_dict is not None:
@@ -315,9 +339,11 @@ def get_dataset_with_embeddings(emb_dir: str, dataset_name: str, model_name: str
                 # might also be a list, simply embed then
                 assert isinstance(defining_term_dict, list), "expected list or dictionary with defining terms"
                 emb_defining_attr_dict = lm.embed(defining_term_dict)
-            
-        lm.model.to('cpu')
-        del lm
+
+        if lm is not None:
+            lm.model.to('cpu')
+            del lm
+            models.free_cuda_memory()
 
     if defining_term_dict is not None:
         return dataset, emb_defining_attr_dict
