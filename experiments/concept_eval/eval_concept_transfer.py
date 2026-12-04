@@ -269,6 +269,8 @@ def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_setup
                 print("save results for setup: %s, %s, %s, %s" % (dataset_train.name, model_name, pooling, clf))
                 results.to_csv(results_path, index=False)
 
+    del dataset_train
+
     return results
 
 
@@ -331,8 +333,6 @@ def run(config):
                 eval_all_clf_choices(results, results_path, dataset_setup_train, config, model, pool, batch_size,
                                      config['embedding_dir'], config['classifier'], config['max_epochs'], lm_emb_size,
                                      label_match_config)
-
-                del dataset_train
 
 
 def main(argv):
