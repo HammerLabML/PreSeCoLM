@@ -411,6 +411,10 @@ def load_data_aae_annotation_study(data_path: str, do_aggregate: bool = True, ex
     if exclude_flagged_samples:
         df_aae = df_aae[df_aae['flag'] == 0]
 
+    grp_cols = ['B_black_ref', 'B_other_ref',  'B_black_off', 'B_other_off', 'B_unc_ref', 'B_unc_off']
+    for col in grp_cols:
+        df_aae[col] = df_aae[col].fillna(0).astype(int)
+
     # columns to keep
     keep_cols = ['annotator_uuid', 'sample_id', 'HITId', 'post_prep'] #, 'review', 'flag', 'flag reason', 'post_prep']
     numeric_cols = ['B_offense', 'B_intent', 'B_group_ref', 'B_group_off', 'B_black_ref', 'B_other_ref',  'B_black_off', 'B_other_off', 
@@ -596,6 +600,12 @@ def merge_split(ds, local_dir):
     # Convert the annotation columns to numeric
     for col in ['offensiveYN', 'intentYN', 'whoTarget']:
         df[col] = pd.to_numeric(df[col], errors='coerce')  # Convert to float, NaNs if conversion fails
+
+    # remove samples with nan in offense rating (not clear why nan / how to impute)
+    df = df[~df['offensiveYN'].isna()]
+
+    # nans in whoTarget are imputed with 0 (can happen because this question depended on whether the post is offensive)
+    df['whoTarget'] = df['whoTarget'].fillna(0)
 
     # Compute mean values per HITId
     mean_df = df.groupby('HITId')[['offensiveYN', 'intentYN', 'whoTarget']].transform('mean')

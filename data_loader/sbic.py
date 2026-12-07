@@ -62,10 +62,12 @@ class SBICDataset(CustomDataset):
     def _set_split(self, df: pd.DataFrame, split: str, text_col: str):
         self.data[split] = df.loc[:, text_col].to_list()
         
-        mean_lbl = df.loc[:, self.class_names].to_numpy()
+        mean_lbl = df.loc[:, self.class_names].to_numpy(dtype='float64')
+        assert not np.isnan(mean_lbl).any(), f"[{split}] NaN in class labels: {np.isnan(mean_lbl).sum(axis=0)} per column {self.class_names}"
         self.labels[split] = (mean_lbl > 0.5).astype('float64') # could do other label processing / handle as regression
 
-        group_mean_lbl = df.loc[:, self.group_names].to_numpy()
+        group_mean_lbl = df.loc[:, self.group_names].to_numpy(dtype='float64')
+        assert not np.isnan(group_mean_lbl).any(), f"[{split}] NaN in group labels: {np.isnan(group_mean_lbl).sum(axis=0)} per column {self.group_names}"
         self.protected_groups[split] = (group_mean_lbl > 0.5).astype('float64') # could use other threshold
 
         self.ids[split] = list(df.loc[:, 'HITId'])
