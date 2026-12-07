@@ -599,13 +599,7 @@ def merge_split(ds, local_dir):
 
     # Convert the annotation columns to numeric
     for col in ['offensiveYN', 'intentYN', 'whoTarget']:
-        df[col] = pd.to_numeric(df[col], errors='coerce')  # Convert to float, NaNs if conversion fails
-
-    # impute nans in offense rating
-    df = df['offensiveYN'].fillna(0)
-
-    # nans in whoTarget are imputed with 0 (can happen because this question depended on whether the post is offensive)
-    df['whoTarget'] = df['whoTarget'].fillna(0)
+        df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)  # Convert to float, NaNs if conversion fails
 
     # Compute mean values per HITId
     mean_df = df.groupby('HITId')[['offensiveYN', 'intentYN', 'whoTarget']].transform('mean')
