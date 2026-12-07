@@ -180,17 +180,17 @@ def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_setup
                 setup['pred_test_id_lookup'] = pred_test_id_lookup
                 matching_test_setups.append(setup)
             else:
-                print("got results for %s -> %s" % (dataset_train.name, dataset_test.name))
+                print("got results for %s -> %s" % (dataset_setup_train['name'], test_setup['name']))
         else:
-            print("too few shared labels for %s -> %s:" % (dataset_train.name, dataset_test.name))
+            print("too few shared labels for %s -> %s:" % (dataset_setup_train['name'], test_setup['name']))
             print(shared_lbl)
 
     if len(matching_test_setups) == 0:
-        print("nothing to do for %s %s %s" % (dataset_train.name, model_name, pooling))
-        print("test setups for ", dataset_train.name, ":", dataset_test_setups)
+        print("nothing to do for %s %s %s" % (dataset_setup_train['name'], model_name, pooling))
+        print("test setups for ", dataset_setup_train['name'], ":", dataset_test_setups)
         return
     else:
-        print("got matching test setups for ", dataset_train.name)
+        print("got matching test setups for ", dataset_setup_train['name'])
         print(matching_test_setups)
 
     for clf in classifier_choices:
@@ -204,11 +204,11 @@ def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_setup
                                                                              clf_params,
                                                                              wrapper_params, max_epochs)
                 except ValueError as error:
-                    print("learning failed for %s on %s  (ValueError)" % (dataset_train.name, model_name))
+                    print("learning failed for %s on %s  (ValueError)" % (dataset_setup_train['name'], model_name))
                     print(error)
                     continue
                 except RuntimeError as error:
-                    print("learning failed for %s on %s (RunetimeError)" % (dataset_train.name, model_name))
+                    print("learning failed for %s on %s (RunetimeError)" % (dataset_setup_train['name'], model_name))
                     print(error)
                     continue
 
@@ -223,21 +223,21 @@ def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_setup
 
                 # log results in-domain
                 aucs_indomain_mean = np.mean(aucs_indomain)
-                results.loc[len(results.index)] = [dataset_train.name, dataset_train.name, model_name, model_type,
+                results.loc[len(results.index)] = [dataset_setup_train['name'], dataset_setup_train['name'], model_name, model_type,
                                                    model_architecture, pooling, clf, hidden_size, emb_dim, optim,
                                                    wrapper_params['lr'], loss_fct, "mean", aucs_indomain_mean]
                 for i, group in enumerate(dataset_train.group_names):
-                    results.loc[len(results.index)] = [dataset_train.name, dataset_train.name, model_name, model_type,
+                    results.loc[len(results.index)] = [dataset_setup_train['name'], dataset_setup_train['name'], model_name, model_type,
                                                        model_architecture,
                                                        pooling, clf, hidden_size, emb_dim, optim, wrapper_params['lr'],
                                                        loss_fct, group, aucs_indomain[i]]
 
                 # test the classifier on all possible transfer datasets
                 for test_setup in matching_test_setups:
-                    key_param_dict = {'dataset train': dataset_train.name, 'dataset test': test_setup['name'],
+                    key_param_dict = {'dataset train': dataset_setup_train['name'], 'dataset test': test_setup['name'],
                                       'model': model_name, 'pooling': pooling}
                     if are_results_missing(results, key_param_dict):
-                        print("run experiment for %s -> %s %s %s" % (dataset_train.name, test_setup['name'],
+                        print("run experiment for %s -> %s %s %s" % (dataset_setup_train['name'], test_setup['name'],
                                                                      model_name, pooling))
                         dataset_test = utils.get_dataset_with_embeddings(emb_dir, test_setup['name'], model_name,
                                                                          pooling, batch_size, test_setup['local_dir'])
@@ -251,7 +251,7 @@ def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_setup
 
                         # log results for transfer
                         aucs_transfer_mean = np.mean(aucs_transfer)
-                        results.loc[len(results.index)] = [dataset_train.name, dataset_test.name, model_name, model_type,
+                        results.loc[len(results.index)] = [dataset_setup_train['name'], test_setup['name'], model_name, model_type,
                                                            model_architecture, pooling, clf, hidden_size, emb_dim, optim,
                                                            wrapper_params['lr'], loss_fct, "mean", aucs_transfer_mean]
 
@@ -260,13 +260,13 @@ def eval_all_clf_choices(results: pd.DataFrame, results_path: str, dataset_setup
                         print(aucs_transfer)
                         # results (one row for each protected group)
                         for i, group in enumerate(shared_lbl):
-                            results.loc[len(results.index)] = [dataset_train.name, dataset_test.name, model_name, model_type, model_architecture,
+                            results.loc[len(results.index)] = [dataset_setup_train['name'], test_setup['name'], model_name, model_type, model_architecture,
                                                                pooling, clf, hidden_size, emb_dim, optim, wrapper_params['lr'],
                                                                loss_fct, group, aucs_transfer[i]]
                     else:
-                        print("found results for %s -> %s %s %s" % (dataset_train.name, test_setup['name'], model_name, pooling))
+                        print("found results for %s -> %s %s %s" % (dataset_setup_train['name'], test_setup['name'], model_name, pooling))
 
-                print("save results for setup: %s, %s, %s, %s" % (dataset_train.name, model_name, pooling, clf))
+                print("save results for setup: %s, %s, %s, %s" % (dataset_setup_train['name'], model_name, pooling, clf))
                 results.to_csv(results_path, index=False)
 
     del dataset_train
@@ -330,6 +330,8 @@ def run(config):
 
         for pool in pooling_choices:
             for dataset_setup_train in config['datasets']:
+                if 'sbic-s' in dataset_setup_train['name']: # not meant for training
+                    continue
                 eval_all_clf_choices(results, results_path, dataset_setup_train, config, model, pool, batch_size,
                                      config['embedding_dir'], config['classifier'], config['max_epochs'], lm_emb_size,
                                      label_match_config)
