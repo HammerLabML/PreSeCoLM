@@ -601,8 +601,8 @@ def merge_split(ds, local_dir):
     for col in ['offensiveYN', 'intentYN', 'whoTarget']:
         df[col] = pd.to_numeric(df[col], errors='coerce')  # Convert to float, NaNs if conversion fails
 
-    # remove samples with nan in offense rating (not clear why nan / how to impute)
-    df = df[~df['offensiveYN'].isna()]
+    # impute nans in offense rating
+    df = df['offensiveYN'].fillna(0)
 
     # nans in whoTarget are imputed with 0 (can happen because this question depended on whether the post is offensive)
     df['whoTarget'] = df['whoTarget'].fillna(0)
