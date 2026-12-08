@@ -408,8 +408,8 @@ def run_cbm_training(config):
             pooling_choices = ['']
         for pool in pooling_choices:
             for setup in training_setups:
-                # these data_loader do not have a classification labels, so a CBM cannot be trained
-                if setup['dataset'] in ['twitterAAE']:
+                # these data_loader do not have a classification labels, so a CBM cannot be trained or are not meant for training
+                if setup['dataset'] in ['twitterAAE', 'sbic-sbalanced', 'sbic-sblack', 'sbic-sorig']:
                     continue
                 train_cbms(setup['dataset'], model, pool, batch_size, config["embedding_dir"], config["cbm_dir"], plot_dir=config["plot_dir"],
                            local_dir=setup['local_dir'], sel_groups=setup['groups'], file_suffix=setup['suffix'])
@@ -461,8 +461,8 @@ def run_cbm_eval(config):
             for pool in pooling_choices:
                 did_something = False
                 for train_setup in train_setups:
-                    # these data_loader do not have a classification labels, so a CBM cannot be trained
-                    if train_setup['dataset'] in ['twitterAAE']:
+                    # these data_loader do not have a classification labels, so a CBM cannot be trained or are not meant for training
+                    if train_setup['dataset'] in ['twitterAAE', 'sbic-sbalanced', 'sbic-sblack', 'sbic-sorig']:
                         continue
 
                     # check if train dataset relevant for the current attribute
@@ -474,11 +474,6 @@ def run_cbm_eval(config):
                         continue
                     
                     for eval_setup in eval_setups:
-                            
-                        # skip 'same dataset' cases where no training data is available
-                        #if train_setup['dataset'] == eval_setup['dataset'] and eval_setup['dataset'] in ['twitterAAE', 'crows_pairs']:
-                        #    continue  # no training data available for twitterAAE and crowspairs (TODO CV on test data)
-
                         # create filter to determine if this setup has already been evaluated
                         if pool == '':
                             cur_params = [attr, train_setup['dataset'], eval_setup['dataset'], model]
