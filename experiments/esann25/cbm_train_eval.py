@@ -388,7 +388,8 @@ def run_cbm_training(config):
     # language models
     openai_model_names = config["openai_models"]
     huggingface_model_names = config["huggingface_models"]
-    model_names = huggingface_model_names + openai_model_names
+    st_model_names = config["sentence_transformer_models"]
+    model_names = huggingface_model_names + openai_model_names + st_model_names
 
     # dictionary with batch sizes for huggingface models
     with open(config["batch_size_lookup"], 'r') as f:
@@ -403,7 +404,7 @@ def run_cbm_training(config):
         batch_size = 1
         if model in batch_size_lookup.keys():
             batch_size = batch_size_lookup[model]
-        if model in openai_model_names:
+        if model in openai_model_names or model in st_model_names:
             pooling_choices = ['']
         for pool in pooling_choices:
             for setup in training_setups:
@@ -426,9 +427,10 @@ def run_cbm_eval(config):
         train_setups = yaml.safe_load(stream)
 
     # language models
-    openai_models = config["openai_models"]
-    huggingface_models = config["huggingface_models"]
-    models = huggingface_models + openai_models
+    openai_model_names = config["openai_models"]
+    huggingface_model_names = config["huggingface_models"]
+    st_model_names = config["sentence_transformer_models"]
+    model_names = huggingface_model_names + openai_model_names + st_model_names
 
     # dictionary with batch sizes for huggingface models
     with open(config["batch_size_lookup"], 'r') as f:
@@ -446,13 +448,13 @@ def run_cbm_eval(config):
     # evaluate CBMs for the different protected attributes, data_loader, models...
     # skip those experiments where results are already available
     for attr, eval_setups in eval_setups_by_attr.items():
-        for model in models:
+        for model in model_names:
             # determine batch size and pooling choices for current model
             batch_size = 1
             if model in batch_size_lookup.keys():
                 batch_size = batch_size_lookup[model]
             pooling_choices = config["pooling"]
-            if model in openai_models:
+            if model in openai_model_names or model in st_model_names:
                 pooling_choices = ['']
 
             for pool in pooling_choices:

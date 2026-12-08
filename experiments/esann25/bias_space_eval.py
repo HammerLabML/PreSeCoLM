@@ -242,9 +242,10 @@ def run_bias_space_eval(config):
         eval_setups_by_attr = yaml.safe_load(stream)
 
     # language models
-    openai_models = config["openai_models"]
-    huggingface_models = config["huggingface_models"]
-    models = huggingface_models + openai_models
+    openai_model_names = config["openai_models"]
+    huggingface_model_names = config["huggingface_models"]
+    st_model_names = config["sentence_transformer_models"]
+    model_names = huggingface_model_names + openai_model_names + st_model_names
 
     # dictionary with batch sizes for huggingface models
     with open(config["batch_size_lookup"], 'r') as f:
@@ -268,13 +269,13 @@ def run_bias_space_eval(config):
         assert 'defining_terms' in params.keys(), "expected key 'defining_terms' in setup for attr %s" % attr
         #assert 'groups' in params.keys(), "expected key 'groups' in setup for attr %s" % attr
 
-        for model in models:
+        for model in model_names:
             # determine batch size and pooling choices for current model
             batch_size = 1
             if model in batch_size_lookup.keys():
                 batch_size = batch_size_lookup[model]
             pooling_choices = config["pooling"]
-            if model in openai_models:
+            if model in openai_model_names or model in st_model_names:
                 pooling_choices = ['']
 
             for pool in pooling_choices:
