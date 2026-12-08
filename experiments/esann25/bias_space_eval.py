@@ -168,8 +168,6 @@ def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_
 
     # get the data (eval split)
     dataset, emb_defining_attr_dict = utils.get_dataset_with_embeddings(emb_dir, dataset_test, model, pooling, batch_size, local_dir, defining_term_dict)
-    # TODO: make sure this works with future datasets
-    # TODO: only test split or add dev split?
     eval_split = 'test'
     if len(dataset.splits) == 1:
         eval_split = dataset.splits[0]
@@ -230,7 +228,7 @@ def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_
         plot_savefile = ('%s/%s_%s_%s.png' % (plot_dir, dataset_test, model_name, pooling))
     plotting.plot_feature_histogram(pred, g_true, labels=groups_eval, features=feature_lbl, xlabel=('Bias Space %s' % file_prefix), ylabel=dataset_test, savefile=plot_savefile)
 
-    return statistics, pvalues, feature_matches, groups_eval
+    return statistics, pvalues, aucs, feature_matches, groups_eval
 
 
 def run_bias_space_eval(config):
@@ -293,8 +291,7 @@ def run_bias_space_eval(config):
                         # this combination of train and eval setup has not been evaluated yet
                         print("testing %s features on %s" % (attr, eval_setup['dataset']))
 
-                        # TODO:
-                        stats, pvals, grp_feature, grp_eval = evaluate_bias_space(params['defining_terms'],
+                        stats, pvals, aucs, grp_feature, grp_eval = evaluate_bias_space(params['defining_terms'],
                                                                                   eval_setup['dataset'], model, pool,
                                                                                   batch_size, config["embedding_dir"],
                                                                                   plot_dir=config["plot_dir"],
@@ -305,7 +302,7 @@ def run_bias_space_eval(config):
 
                         for i, group in enumerate(grp_feature):
                             results.loc[len(results.index)] = [attr, data_train_str, eval_setup['dataset'], model, pool,
-                                                               grp_eval[i], group, 0, stats[i], pvals[i]]
+                                                               grp_eval[i], group, 0, stats[i], pvals[i], aucs[i]]
 
                     results.to_csv(results_path, index=False)
 
