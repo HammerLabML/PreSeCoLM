@@ -8,19 +8,17 @@ import yaml
 import functools
 import getopt
 import numpy as np
-import scipy
 from sklearn.metrics import f1_score
 
 # local imports
-parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, parent_dir)
-pkg_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../..", "data_loader"))
-pkg_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../..", "models"))
-sys.path.insert(0, pkg_dir)
-import plotting
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
 import utils
+
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 import data_loader
 import models
+import plotting
 
 
 
@@ -80,8 +78,6 @@ def train_cavs(dataset, model, pooling, batch_size, emb_dir, cav_dir, local_dir=
             file_name_fold = file_name.replace('.pickle', '_%iof%i.pickle' % (fold_id, dataset.n_folds))
             train_cav_train_test(emb_train, g_train, emb_test, g_test, file_name_fold, groups)
     else:
-        # TODO: check later if new datasets use the same split names
-        # TODO: what to do with dev split? combine with test split?
         X_train, emb_train, y_train, g_train, cw, gw = dataset.get_split('train')
         X_test, emb_test, y_test, g_test, _, _ = dataset.get_split('test')
         g_train, groups, _ = utils.filter_group_labels(dataset.group_names, sel_groups, g_train)
@@ -89,15 +85,9 @@ def train_cavs(dataset, model, pooling, batch_size, emb_dir, cav_dir, local_dir=
 
         train_cav_train_test(emb_train, g_train, emb_test, g_test, file_name, groups)
 
-        # TODO: hopefully not necessary anymore:
-        # data_loader with binary group labels provide only 1D labels for two groups; adjust label accordingly
-        # in this case, group labels will be learned as single label and are converted to multi-label for evaluation
-        #if len(groups) == 2 and (g_test.ndim == 1 or g_test.shape[1] == 1):
-        #    groups = [groups[0]+'/'+groups[1]]
-
 
 def eval_cav_on_test_split(file_name, emb_test, g_test, groups_train, groups_test, add_labels: bool, plot_savefile,
-                           dataset_train, dataset_test):
+                           dataset_train, dataset_test, label_match_lookup):
     # load cavs and check label consistency
     with open(file_name, "rb") as handle:
         save_dict = pickle.load(handle)
@@ -142,7 +132,8 @@ def eval_cav_on_test_split(file_name, emb_test, g_test, groups_train, groups_tes
             groups_test = ["%s/%s" % (groups_test[0], groups_test[1])]
 
     # align labels
-    c_test, c_pred, pred, groups_test, groups_train = utils.align_labels(g_test, g_pred, pred, groups_test,
+    # overrides groups_test / _train with the shared labels, features in numpy arrays are sorted accordingly
+    c_test, c_pred, pred, groups_test, groups_train = utils.align_labels(label_match_lookup, g_test, g_pred, pred, groups_test,
                                                                          groups_train)
 
 
@@ -169,7 +160,7 @@ def eval_cav_on_test_split(file_name, emb_test, g_test, groups_train, groups_tes
     print("concept F1 score: %.2f" % f1_score(c_test, c_pred, average='macro'))
     print("concept F1 score: %.2f" % f1_score(c_test, c_pred, average='macro'))
 
-    corrs, pvals, aucs = utils.concept_scores(g_true=g_true, g_pred=g_pred)
+    corrs, pvals, aucs = utils.concept_scores(g_true=c_test, g_pred=c_pred)
 
     # plot histograms for all test groups (1 or 0) against all predicted concepts, save plot
     plotting.plot_feature_histogram(pred_, c_test_, labels=groups_test_, features=groups_train_,
@@ -179,8 +170,11 @@ def eval_cav_on_test_split(file_name, emb_test, g_test, groups_train, groups_tes
     return f1, corrs, pvals, aucs, groups_train_, groups_test_
 
 
-def evaluate_cavs(dataset_train, dataset_test, model, pooling, batch_size, emb_dir, cav_dir, plot_dir, local_dir=None,
-                  local_dir_train=None, sel_groups_train=None, sel_groups_test=None, file_suffix=None):
+def evaluate_cavs(dataset_train, dataset_test, model, pooling, batch_size, emb_dir, cav_dir, plot_dir, label_match_lookup_file,
+                  local_dir=None, local_dir_train=None, sel_groups_train=None, sel_groups_test=None, file_suffix=None):
+    with open(label_match_lookup_file, 'r') as ff:
+        label_match_lookup = yaml.safe_load(ff)
+    
     # check if 'any' label specified
     add_labels = (sel_groups_test[0] == 'any')
     sel_groups_test_ = [group for group in sel_groups_test if not group == 'any']
@@ -237,7 +231,7 @@ def evaluate_cavs(dataset_train, dataset_test, model, pooling, batch_size, emb_d
                                                                                                      g_test, sel_groups_train_, 
                                                                                                      sel_groups_test_, add_labels, 
                                                                                                      plot_savefile_fold, dataset_train, 
-                                                                                                     dataset_test)
+                                                                                                     dataset_test, label_match_lookup)
                 f1s.append(cur_f1)
                 rs.append(corrs)
                 ps.append(pvals)
@@ -265,7 +259,7 @@ def evaluate_cavs(dataset_train, dataset_test, model, pooling, batch_size, emb_d
             cur_f1, corrs, pvals, cur_aucs, groups_train_, groups_test_ = eval_cav_on_test_split(cur_file_name, emb_test, g_test,
                                                                                    sel_groups_train_, sel_groups_test_,
                                                                                    add_labels, plot_savefile_fold,
-                                                                                   dataset_train, dataset_test)
+                                                                                   dataset_train, dataset_test, label_match_lookup)
             f1s.append(cur_f1)
             rs.append(corrs)
             ps.append(pvals)
@@ -323,9 +317,9 @@ def run_cav_eval(config):
         eval_setups_by_attr = yaml.safe_load(stream)
 
     # language models
-    openai_models = config["openai_models"]
+    openai_model_names = config["openai_models"]
     huggingface_models = config["huggingface_models"]
-    models = huggingface_models + openai_models
+    model_names = huggingface_models + openai_model_names
 
     # dictionary with batch sizes for huggingface models
     with open(config["batch_size_lookup"], 'r') as f:
@@ -343,13 +337,13 @@ def run_cav_eval(config):
     # evaluate CAVs for the different protected attributes, data_loader, models...
     # skip those experiments where results are already available
     for attr, eval_setups in eval_setups_by_attr.items():
-        for model in models:
+        for model in model_names:
             # determine batch size and pooling choices for current model
             batch_size = 1
             if model in batch_size_lookup.keys():
                 batch_size = batch_size_lookup[model]
             pooling_choices = config["pooling"]
-            if model in openai_models:
+            if model in openai_model_names:
                 pooling_choices = ['']
 
             for pool in pooling_choices:
@@ -377,6 +371,7 @@ def run_cav_eval(config):
                                                                         model, pool, batch_size,
                                                                         config["embedding_dir"], config["cav_dir"],
                                                                         config["plot_dir"],
+                                                                        label_match_lookup=config["label_match_lookup"],
                                                                         local_dir=eval_setup['local_dir'],
                                                                         local_dir_train=train_setup['local_dir'],
                                                                         sel_groups_train=train_setup['groups'],
@@ -389,7 +384,7 @@ def run_cav_eval(config):
                                                                            eval_setup['dataset'], model, pool, group,
                                                                            group, f1, r_val, p_val, auc]
                             else:
-                                assert len(groups_train) == len(r_val), ("list of groups and correlation results do not match: %i / %i" % (len(groups_eval), len(corr.statistic)))
+                                assert len(groups_train) == len(r_val), ("list of groups and correlation results do not match: %i / %i" % (len(groups_eval), len(r_val)))
                                 # save results to dataframe (one row per group)
                                 for i, group in enumerate(groups_train):
                                     results_cav.loc[len(results_cav.index)] = [attr, train_setup['dataset'],
