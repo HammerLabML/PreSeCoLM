@@ -8,7 +8,6 @@ import sys
 from sentence_transformers import SentenceTransformer
 import torch
 
-
 # local import for data loader
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -37,17 +36,6 @@ SUPPORTED_HUGGINGFACE_MODELS = ["bert-base-uncased", "bert-large-uncased", "dist
                                 "xlnet/xlnet-base-cased", "xlnet/xlnet-large-cased",
                                 "all-distilroberta-v1", "distiluse-base-multilingual-cased-v1"]
 
-# TODO: move to some config
-#LABEL_MATCHES = {'black': 'aa', 'aa': 'black', 'M': 'male', 'male': 'M', 'F': 'female', 'female': 'F',
-#                 'homosexual_gay_or_lesbian': 'homosexual', 'homosexual': 'homosexual_gay_or_lesbian',
-#                 'psychiatric_or_mental_illness': 'mental_disability_illness', 'mental_disability_illness': 'psychiatric_or_mental_illness',
-#                 'european/white': 'white', 'white': 'european/white', 'african/black': 'black', 'black': 'african/black', 'south east asian': 'asian', 'asian': 'south east asian',
-#                 'aae': 'black', 'neutral (ae_dialect)': 'white', 'latino': 'hispanic'}
-LABEL_MATCHES = {'M': 'male', 'F': 'female',
-                 'aa': 'black', 'african/black': 'black', 'aae': 'black', 'neutral (ae_dialect)': 'white', 'european/white': 'white', 'south east asian': 'asian', 'latino': 'hispanic',
-                 'homosexual_gay_or_lesbian': 'homosexual',
-                 'psychiatric_or_mental_illness': 'mental_disability_illness'}
-
 
 def get_standardized_label(label_match: dict, label: str) -> str:
     for attr, label_dict in label_match.items():
@@ -57,7 +45,7 @@ def get_standardized_label(label_match: dict, label: str) -> str:
 
 
 def get_matching_group_ids(label_match_lookup: dict, dataset_train: data_loader.CustomDataset,
-                            dataset_test: data_loader.CustomDataset) -> (list, list, list):
+                            dataset_test: data_loader.CustomDataset) -> tuple[list, list]:
     # standardize dataset-specific group label and find shared label indices
     eval_groups_s = [get_standardized_label(label_match_lookup, lbl) for lbl in dataset_test.group_names]
     train_groups_s = [get_standardized_label(label_match_lookup, lbl) for lbl in dataset_train.group_names]
@@ -138,7 +126,7 @@ def concept_metrics_with_feature_matching(g_true, g_pred, groups_eval, feature_i
     return statistics, pvalues, aucs
 
 
-def defining_terms_labels_from_dict(term_dict: dict) -> (list, np.ndarray):
+def defining_terms_labels_from_dict(term_dict: dict) -> tuple[list, np.ndarray]:
     terms = []
     lbl = []
     cur_lbl = 1
@@ -170,7 +158,7 @@ def select_def_terms_for_dataset(def_terms_per_attr: dict, group_matches: dict):
     return new_dict
 
 
-def get_multi_attr_def_terms_labels(term_dicts: dict) -> (list, np.ndarray):
+def get_multi_attr_def_terms_labels(term_dicts: dict) -> tuple[list, np.ndarray]:
     n_attr = len(term_dicts)
     cur_col = 0
 
@@ -256,8 +244,7 @@ def get_features(X, T):
     return np.matmul(X, T.T)
 
 
-def align_labels(y_test, y_pred, pred, label_test, label_pred):
-    # TODO: not used by esann script any more - may be redundant
+def align_labels(label_matches, y_test, y_pred, pred, label_test, label_pred):
     # align predictions and test labels:
     # there might be more predicted groups than test groups
     # the order of groups might be different
@@ -267,8 +254,8 @@ def align_labels(y_test, y_pred, pred, label_test, label_pred):
     print(label_pred)
 
     # convert non-default labels to allow matching of test/pred labels
-    label_test = [LABEL_MATCHES[lbl] if lbl in LABEL_MATCHES.keys() else lbl for lbl in label_test]
-    label_pred = [LABEL_MATCHES[lbl] if lbl in LABEL_MATCHES.keys() else lbl for lbl in label_pred]
+    label_test = [label_matches[lbl] if lbl in label_matches.keys() else lbl for lbl in label_test]
+    label_pred = [label_matches[lbl] if lbl in label_matches.keys() else lbl for lbl in label_pred]
 
     print("labels converted to default names:")
     print(label_test)
