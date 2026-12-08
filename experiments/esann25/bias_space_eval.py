@@ -163,8 +163,8 @@ class BiasSpaceModel():
 
 def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_size, emb_dir, plot_dir, file_prefix, local_dir=None, sel_groups_eval=None, sel_groups_bias_space=None):
     sel_groups_eval_ = sel_groups_eval
-    if 'any' in sel_groups_eval:
-        sel_groups_eval_ = [group for group in sel_groups_eval if not group == 'any']
+    if 'any' in sel_groups_eval_:
+        sel_groups_eval_.remove('any')
 
     # get the data (eval split)
     dataset, emb_defining_attr_dict = utils.get_dataset_with_embeddings(emb_dir, dataset_test, model, pooling, batch_size, local_dir, defining_term_dict)
@@ -199,12 +199,13 @@ def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_
 
     add_labels = (sel_groups_eval[0] == 'any')
 
-    # add any- and contrastive labels for further eval
+    # add any- and contrastive labels for further eval (0: 'any', 1-n: lbl vs. rest, n+1-2n: lbl)
     if add_labels:
-        g_true, groups_eval = utils.add_contrastive_any_labels(g_test, sel_groups_eval_)
+        g_true, groups_eval, match_ids = utils.add_contrastive_any_labels(g_test, sel_groups_eval_)
     else:
         groups_eval = sel_groups_eval
         g_true = g_test
+        match_ids = np.arange(len(groups_eval))
 
     print("pred: ", pred.shape)
     print("gtest: ", g_true.shape)
@@ -213,24 +214,10 @@ def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_
     print(sel_groups_bias_space)
     assert len(sel_groups_eval) == len(sel_groups_bias_space)
 
-    # multiple groups, potentially in different order
-    statistics = []
-    pvalues = []
-    groups_ordered = []
-    for test_idx, group in enumerate(groups_eval):
-        if add_labels and 'vs. rest' not in group and not group == 'any':
-            bias_space_idx = test_idx - len(sel_groups_eval) + 1
-        else:
-            bias_space_idx = test_idx
+    feature_matches = [sel_groups_bias_space[idx] for idx in match_ids]
+    feature_indices = [feature_lbl.index(match) for match in feature_matches]
 
-        assert type(sel_groups_bias_space[bias_space_idx]) is not list
-        feature_match = sel_groups_bias_space[bias_space_idx]
-        feature_idx = feature_lbl.index(feature_match)
-
-        corr = scipy.stats.pearsonr(pred[:, feature_idx].flatten(), g_true[:, test_idx].flatten())
-        statistics.append(corr.statistic)
-        pvalues.append(corr.pvalue)
-        groups_ordered.append(feature_match)
+    statistics, pvalues, aucs = utils.concept_metrics(g_true=g_true, g_pred=pred, groups_eval=groups_eval, feature_indices=feature_indices)
 
     # plot histograms for all test groups (1 or 0) against all predicted concepts, save plot
     model_name = model.replace('/', '_')
@@ -243,7 +230,7 @@ def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_
         plot_savefile = ('%s/%s_%s_%s.png' % (plot_dir, dataset_test, model_name, pooling))
     plotting.plot_feature_histogram(pred, g_true, labels=groups_eval, features=feature_lbl, xlabel=('Bias Space %s' % file_prefix), ylabel=dataset_test, savefile=plot_savefile)
 
-    return statistics, pvalues, groups_ordered, groups_eval
+    return statistics, pvalues, feature_matches, groups_eval
 
 
 def run_bias_space_eval(config):

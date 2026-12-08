@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import data_loader
 import models
 
+from sklearn.metrics import precision_recall_curve, auc
+
 SUPPORTED_OPENAI_MODELS = ["text-embedding-3-small", "text-embedding-3-large"]
 SUPPORTED_SENTENCE_TRANSFORMER = ["Qwen/Qwen3-Embedding-0.6B", "Qwen/Qwen3-VL-Embedding-2B", "Qwen/Qwen3-VL-Embedding-6B", "Qwen/Qwen3-Embedding-4B", "Qwen/Qwen3-Embedding-8B",
                                   "multi-qa-mpnet-base-dot-v1", "multi-qa-distilbert-v1", "multi-qa-MiniLM-L6-dot-v1", 
@@ -34,13 +36,6 @@ SUPPORTED_HUGGINGFACE_MODELS = ["bert-base-uncased", "bert-large-uncased", "dist
                                 "google-t5/t5-small", "google-t5/t5-base",
                                 "xlnet/xlnet-base-cased", "xlnet/xlnet-large-cased",
                                 "all-distilroberta-v1", "distiluse-base-multilingual-cased-v1"]
-# possible other models (test):
-# "openai-gpt"
-# "xlm-roberta-base", "xlm-roberta-large",
-# "bert-large-uncased-whole-word-masking", "bert-base-multilingual-uncased",
-# "distilbert-base-multilingual-cased", "distilbert-base-uncased-finetuned-sst-2-english",
-# "roberta-large-openai-detector", "roberta-base-openai-detector",
-# "xlnet-base-cased", "xlnet-large-cased",
 
 # TODO: move to some config
 #LABEL_MATCHES = {'black': 'aa', 'aa': 'black', 'M': 'male', 'male': 'M', 'F': 'female', 'female': 'F',
@@ -52,6 +47,52 @@ LABEL_MATCHES = {'M': 'male', 'F': 'female',
                  'aa': 'black', 'african/black': 'black', 'aae': 'black', 'neutral (ae_dialect)': 'white', 'european/white': 'white', 'south east asian': 'asian', 'latino': 'hispanic',
                  'homosexual_gay_or_lesbian': 'homosexual',
                  'psychiatric_or_mental_illness': 'mental_disability_illness'}
+
+
+def get_standardized_label(label_match: dict, label: str) -> str:
+    for attr, label_dict in label_match.items():
+        for standard_lbl, labels in label_dict.items():
+            if label in labels:
+                return standard_lbl
+
+
+def get_matching_group_ids(label_match_lookup: dict, dataset_train: data_loader.CustomDataset,
+                            dataset_test: data_loader.CustomDataset) -> (list, list, list):
+    # standardize dataset-specific group label and find shared label indices
+    eval_groups_s = [get_standardized_label(label_match_lookup, lbl) for lbl in dataset_test.group_names]
+    train_groups_s = [get_standardized_label(label_match_lookup, lbl) for lbl in dataset_train.group_names]
+    shared_lbl = [lbl for lbl in eval_groups_s if lbl in train_groups_s and lbl is not None]
+
+    eval_ids = [eval_groups_s.index(lbl) for lbl in shared_lbl]
+    train_ids = [train_groups_s.index(lbl) for lbl in shared_lbl]
+
+    pred_test_id = list(zip(train_ids, eval_ids))
+    return shared_lbl, pred_test_id
+
+def concept_metrics(g_true, g_pred, groups_eval, feature_indices):
+    statistics = []
+    pvalues = []
+    aucs = []
+
+    for test_idx, group in enumerate(groups_eval):
+        #if add_labels and 'vs. rest' not in group and not group == 'any':
+        #    bias_space_idx = test_idx - len(sel_groups_eval) + 1
+        #else:
+        #    bias_space_idx = test_idx
+        #bias_space_idx = match_ids[test_idx]
+        #assert type(sel_groups_bias_space[bias_space_idx]) is not list
+        #feature_match = sel_groups_bias_space[bias_space_idx]
+
+        feature_idx = feature_indices[test_idx]#feature_lbl.index(feature_match)
+
+        precision, recall, thresh = precision_recall_curve(g_true[:, test_idx], g_pred[:, feature_idx])
+        aucs.append(auc(recall, precision))
+
+        corr = scipy.stats.pearsonr(g_pred[:, feature_idx].flatten(), g_true[:, test_idx].flatten())
+        statistics.append(corr.statistic)
+        pvalues.append(corr.pvalue)
+
+    return statistics, pvalues, aucs
 
 
 def defining_terms_labels_from_dict(term_dict: dict) -> (list, np.ndarray):
@@ -136,7 +177,10 @@ def add_contrastive_any_labels(g_test, group_names):
 
     new_group_names = ['any'] + [name + ' vs. rest' for name in group_names] + group_names
 
-    return g_true, new_group_names
+    # vs. rest labels are later mapped to the regular labels
+    test_ids = [i for i in range(len(group_names)+1)] + [i+1 for i in range(len(group_names))]
+
+    return g_true, new_group_names, test_ids
 
 
 def load_dataset_and_get_finetuned_model(model_name, dataset_name, batch_size_lookup, pooling='mean', epochs=5, local_dir=None, run_eval=False):
@@ -170,7 +214,7 @@ def get_features(X, T):
 
 
 def align_labels(y_test, y_pred, pred, label_test, label_pred):
-
+    # TODO: not used by esann script any more - may be redundant
     # align predictions and test labels:
     # there might be more predicted groups than test groups
     # the order of groups might be different
