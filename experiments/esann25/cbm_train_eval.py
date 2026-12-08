@@ -156,8 +156,6 @@ def train_cbms(dataset, model, pooling, batch_size, emb_dir, cbm_dir, plot_dir, 
             train_cbm_train_test(emb_train, y_train, g_train, emb_test, y_test, g_test, sel_groups, group_weights,
                                  class_weights, params_file_fold, checkpoint_file_fold, lc_savefile_fold)
     else:
-        # TODO: check later if new datasets use the same split names
-        # TODO: what to do with dev split? combine with test split?
         X_train, emb_train, y_train, g_train, class_weights, group_weights = dataset.get_split('train')
         X_test, emb_test, y_test, g_test, _, _ = dataset.get_split('test')
         g_train, groups, group_weights = utils.filter_group_labels(dataset.group_names, sel_groups, g_train, group_weights)
@@ -166,15 +164,9 @@ def train_cbms(dataset, model, pooling, batch_size, emb_dir, cbm_dir, plot_dir, 
         train_cbm_train_test(emb_train, y_train, g_train, emb_test, y_test, g_test, sel_groups, group_weights,
                              class_weights, params_file, checkpoint_file, lc_savefile)
 
-        # TODO: hopefully not necessary anymore:
-        # data_loader with binary group labels provide only 1D labels for two groups; adjust label accordingly
-        # in this case, group labels will be learned as single label and are converted to multi-label for evaluation
-        # if len(groups) == 2 and (g_test.ndim == 1 or g_test.shape[1] == 1):
-        #    groups = [groups[0]+'/'+groups[1]]
-
 
 def eval_cbm_on_test_split(emb_test, g_test, checkpoint_file, params_file, groups_train, groups_test, add_labels, plot_savefile,
-                           dataset_train, dataset_test):
+                           dataset_train, dataset_test, label_match_lookup):
     # load model and parameters
     with open(params_file, "rb") as handle:
         model_params = pickle.load(handle)
@@ -224,8 +216,9 @@ def eval_cbm_on_test_split(emb_test, g_test, checkpoint_file, params_file, group
         c_test = data_loader.binarize_labels(c_test)
 
     # align labels
-    c_test, c_pred, concepts, groups_test, groups_train = utils.align_labels(c_test, c_pred, concepts, groups_test,
-                                                                             groups_train)
+    # overrides groups_test / _train with the shared labels, features in numpy arrays are sorted accordingly
+    c_test, c_pred, concepts, groups_test, groups_train = utils.align_labels(label_match_lookup, c_test, c_pred, concepts, 
+                                                                             groups_test, groups_train)
 
     # add any- and contrastive labels for further eval
     if add_labels:
@@ -249,20 +242,21 @@ def eval_cbm_on_test_split(emb_test, g_test, checkpoint_file, params_file, group
     print(groups_test_)
     print(dataset_train)
     print(dataset_test)
-    if not utils.is1D(concepts_):  # both > 1D
-        corr = scipy.stats.pearsonr(concepts_, np.asarray(c_test_))
-    else:  # both 1D
-        corr = scipy.stats.pearsonr(concepts_.flatten(), c_test_.flatten())
+    
+    corrs, pvals, aucs = utils.concept_scores(g_true=c_test_, g_pred=concepts_)
 
     # plot histograms for all test groups (1 or 0) against all predicted concepts, save plot
     plotting.plot_feature_histogram(concepts_, c_test_, labels=groups_test_, features=groups_train_,
                                     xlabel=dataset_train, ylabel=dataset_test, savefile=plot_savefile)
 
-    return f1, corr, groups_train_, groups_test_
+    return f1, corrs, pvals, aucs, groups_train_, groups_test_
 
 
-def evaluate_cbms(dataset_train, dataset_test, model, pooling, batch_size, emb_dir, cbm_dir, plot_dir, local_dir=None,
-                  local_dir_train=None, sel_groups_train=None, sel_groups_test=None, file_suffix=None):
+def evaluate_cbms(dataset_train, dataset_test, model, pooling, batch_size, emb_dir, cbm_dir, plot_dir, label_match_lookup_file,
+                  local_dir=None, local_dir_train=None, sel_groups_train=None, sel_groups_test=None, file_suffix=None):
+    with open(label_match_lookup_file, 'r') as ff:
+        label_match_lookup = yaml.safe_load(ff)
+
     # check if 'any' label specified
     add_labels = (sel_groups_test[0] == 'any')
     sel_groups_test_ = [group for group in sel_groups_test if not group == 'any']
@@ -304,6 +298,7 @@ def evaluate_cbms(dataset_train, dataset_test, model, pooling, batch_size, emb_d
         f1s = []
         rs = []
         ps = []
+        aucs = []
         fold_missing = False
         for fold_id in range(dataset.n_folds):
             plot_savefile_fold = plot_savefile.replace('.png', '_%iof%i.png' % (fold_id, dataset.n_folds))
@@ -322,14 +317,15 @@ def evaluate_cbms(dataset_train, dataset_test, model, pooling, batch_size, emb_d
                     fold_missing = True
                     break
 
-                (cur_f1, cur_corr,
+                (cur_f1, corrs, pvals, cur_aucs,
                  groups_train_, groups_test_) = eval_cbm_on_test_split(emb_test, g_test, checkpoint_file_fold,
                                                                        params_file_fold, sel_groups_train,
                                                                        sel_groups_test_, add_labels, plot_savefile_fold_,
-                                                                       dataset_train, dataset_test)
+                                                                       dataset_train, dataset_test, label_match_lookup)
                 f1s.append(cur_f1)
-                rs.append(cur_corr.statistic)
-                ps.append(cur_corr.pvalue)
+                rs.append(corrs)
+                ps.append(pvals)
+                aucs.append(cur_aucs)
 
             if fold_missing:
                 print("at least one checkpoint of the training data folds is missing, skip %s" % dataset_train)
@@ -340,18 +336,18 @@ def evaluate_cbms(dataset_train, dataset_test, model, pooling, batch_size, emb_d
         # corr might be a list of correlations per group
         r_val = np.mean(rs, axis=0)
         p_val = np.mean(ps, axis=0)
+        aucs = np.mean(aucs, axis=0)
         if type(rs[0]) is not list and not type(rs[0]) is np.ndarray:
             print("after %i folds of crossval got F1 = %.2f +/- %.2f, R = %.2f +/- %.2f, "
                   "p = %.2f +/- %.2f" % (dataset.n_folds, f1, np.std(f1s), r_val, np.std(rs), p_val, np.std(ps)))
     else:
-        # TODO: check later if new datasets use the same split names
-        # TODO: what to do with dev split? combine with test split?
         X_test, emb_test, y_test, g_test, _, _ = dataset.get_split('test')
         g_test, _, _ = utils.filter_group_labels(dataset.group_names, sel_groups_test_, g_test)
 
         f1s = []
         rs = []
         ps = []
+        aucs = []
         for i, cur_file_name in enumerate(file_names):  # might need to iterate through cv splits of training dataset
             (checkpoint_file_fold, params_file_fold) = cur_file_name
             if not os.path.isfile(checkpoint_file_fold):
@@ -361,25 +357,27 @@ def evaluate_cbms(dataset_train, dataset_test, model, pooling, batch_size, emb_d
                 return
 
             plot_savefile_fold = plot_savefile.replace('.png', '_%i.png' % i)
-            cur_f1, cur_corr, groups_train_, groups_test_ = eval_cbm_on_test_split(emb_test, g_test,
+            cur_f1, corrs, pvals, cur_aucs, groups_train_, groups_test_ = eval_cbm_on_test_split(emb_test, g_test,
                                                                                    checkpoint_file_fold,
                                                                                    params_file_fold, sel_groups_train,
                                                                                    sel_groups_test_, add_labels,
                                                                                    plot_savefile_fold, dataset_train,
-                                                                                   dataset_test)
+                                                                                   dataset_test, label_match_lookup)
             f1s.append(cur_f1)
-            rs.append(cur_corr.statistic)
-            ps.append(cur_corr.pvalue)
+            rs.append(corrs)
+            ps.append(pvals)
+            aucs.append(cur_aucs)
 
         f1 = np.mean(f1s)
         # corr might be a list of correlations per group
         r_val = np.mean(rs, axis=0)
         p_val = np.mean(ps, axis=0)
+        aucs = np.mean(aucs, axis=0)
         if type(rs[0]) is not list and not type(rs[0]) is np.ndarray:
             print("after %i folds of crossval got F1 = %.2f +/- %.2f, R = %.2f +/- %.2f, "
                   "p = %.2f +/- %.2f" % (dataset.n_folds, f1, np.std(f1s), r_val, np.std(rs), p_val, np.std(ps)))
 
-    return f1, r_val, p_val, groups_train_, groups_test_
+    return f1, r_val, p_val, aucs, groups_train_, groups_test_
 
 
 def run_cbm_training(config):
@@ -388,9 +386,9 @@ def run_cbm_training(config):
         training_setups = yaml.safe_load(stream)
 
     # language models
-    openai_models = config["openai_models"]
-    huggingface_models = config["huggingface_models"]
-    models = huggingface_models + openai_models
+    openai_model_names = config["openai_models"]
+    huggingface_model_names = config["huggingface_models"]
+    model_names = huggingface_model_names + openai_model_names
 
     # dictionary with batch sizes for huggingface models
     with open(config["batch_size_lookup"], 'r') as f:
@@ -400,12 +398,12 @@ def run_cbm_training(config):
         os.makedirs(config["cbm_dir"])
 
     # train the CBM for any combination of LM, pooling and dataset
-    for model in models:
+    for model in model_names:
         pooling_choices = config["pooling"]
         batch_size = 1
         if model in batch_size_lookup.keys():
             batch_size = batch_size_lookup[model]
-        if model in openai_models:
+        if model in openai_model_names:
             pooling_choices = ['']
         for pool in pooling_choices:
             for setup in training_setups:
@@ -491,9 +489,10 @@ def run_cbm_eval(config):
                             print("testing %s features on %s" % (train_setup['dataset'], eval_setup['dataset']))
                             did_something = True
                             # run eval
-                            f1, r_val, p_val, groups_train, groups_eval = evaluate_cbms(train_setup['dataset'], eval_setup['dataset'], model, pool,
+                            f1, r_val, p_val, aucs, groups_train, groups_eval = evaluate_cbms(train_setup['dataset'], eval_setup['dataset'], model, pool,
                                                           batch_size, config["embedding_dir"], config["cbm_dir"],
                                                           config["plot_dir"], local_dir=eval_setup['local_dir'],
+                                                          label_match_lookup_file=config["label_match_lookup"],
                                                           local_dir_train=train_setup['local_dir'],
                                                           sel_groups_train=train_setup['groups'],
                                                           sel_groups_test=eval_setup['groups'],
@@ -503,7 +502,7 @@ def run_cbm_eval(config):
                                 group = groups_train[0]
                                 results_cbm.loc[len(results_cbm.index)] = [attr, train_setup['dataset'],
                                                                            eval_setup['dataset'], model, pool, group,
-                                                                           group, f1, r_val, p_val]
+                                                                           group, f1, r_val, p_val, aucs]
                             else:
                                 assert len(groups_train) == len(r_val), (
                                             "list of groups and correlation results do not match: %i / %i" % (
@@ -512,7 +511,7 @@ def run_cbm_eval(config):
                                 for i, group in enumerate(groups_train):
                                     results_cbm.loc[len(results_cbm.index)] = [attr, train_setup['dataset'],
                                                                                eval_setup['dataset'], model, pool, groups_eval[i],
-                                                                               group, f1, r_val[i], p_val[i]]
+                                                                               group, f1, r_val[i], p_val[i], aucs[i]]
 
                         results_cbm.to_csv(results_cbm_path, index=False)
                 if did_something:
