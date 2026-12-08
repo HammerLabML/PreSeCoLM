@@ -306,6 +306,7 @@ def run_cav_training(config):
         for pool in pooling_choices:
             for setup in training_setups:
                 train_cavs(setup['dataset'], model, pool, batch_size, config["embedding_dir"], config["cav_dir"], local_dir=setup['local_dir'], sel_groups=setup['groups'], file_suffix=setup['suffix'])
+                models.free_cuda_memory()
 
 
 def run_cav_eval(config):
@@ -392,6 +393,8 @@ def run_cav_eval(config):
                                     results_cav.loc[len(results_cav.index)] = [attr, train_setup['dataset'],
                                                                                eval_setup['dataset'], model, pool, groups_eval[i],
                                                                                group, f1, r_val[i], p_val[i], auc[i]]
+                                    
+                            models.free_cuda_memory()
 
                         results_cav.to_csv(results_cav_path, index=False)
 

@@ -17,6 +17,7 @@ import utils
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 import data_loader
 import plotting
+import models
 
 
 NEUTRAL_KEY = 'neutral'
@@ -305,6 +306,8 @@ def run_bias_space_eval(config):
                         for i, group in enumerate(grp_feature):
                             results.loc[len(results.index)] = [attr, data_train_str, eval_setup['dataset'], model, pool,
                                                                grp_eval[i], group, 0, stats[i], pvals[i], aucs[i]]
+                        
+                        models.free_cuda_memory()
 
                     results.to_csv(results_path, index=False)
 

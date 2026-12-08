@@ -413,6 +413,7 @@ def run_cbm_training(config):
                     continue
                 train_cbms(setup['dataset'], model, pool, batch_size, config["embedding_dir"], config["cbm_dir"], plot_dir=config["plot_dir"],
                            local_dir=setup['local_dir'], sel_groups=setup['groups'], file_suffix=setup['suffix'])
+                models.free_cuda_memory()
 
 
 def run_cbm_eval(config):
@@ -514,6 +515,8 @@ def run_cbm_eval(config):
                                     results_cbm.loc[len(results_cbm.index)] = [attr, train_setup['dataset'],
                                                                                eval_setup['dataset'], model, pool, groups_eval[i],
                                                                                group, f1, r_val[i], p_val[i], aucs[i]]
+                                
+                                models.free_cuda_memory()
 
                         results_cbm.to_csv(results_cbm_path, index=False)
                 if did_something:
