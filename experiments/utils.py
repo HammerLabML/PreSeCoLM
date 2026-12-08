@@ -69,20 +69,63 @@ def get_matching_group_ids(label_match_lookup: dict, dataset_train: data_loader.
     pred_test_id = list(zip(train_ids, eval_ids))
     return shared_lbl, pred_test_id
 
-def concept_metrics(g_true, g_pred, groups_eval, feature_indices):
+def _as_columns(a, name):
+    """Normalize input to shape (n, m) with m >= 1, so 1D -> (n, 1)"""
+    a = np.asarray(a)
+    if a.ndim == 1:
+        a = a[:, None]
+    elif a.ndim == 2:
+        pass  # already (n, m)
+    else:
+        raise ValueError(f"{name} must be 1D or 2D, got ndim={a.ndim}, shape={a.shape}")
+    return a
+
+def concept_scores(g_pred, g_true):
+    """
+    Compute per-feature PR-AUC and Pearson correlation.
+
+    g_pred, g_true: shape (n,) or (n, m). Shapes must align after
+    normalization (1D is treated as a single feature/column).
+
+    Returns a list of dicts, one per column j of m:
+        {"feature": j,
+         "pr_auc": float,            # area under the PR curve
+         "pearson_r": float,         # correlation coefficient
+         "pearson_p": float,         # two-sided p-value
+         "precision": ndarray,       # PR curve (len = n_thresholds + 1)
+         "recall": ndarray,
+         "thresholds": ndarray}
+    """
+    g_pred = _as_columns(g_pred, "g_pred")
+    g_true = _as_columns(g_true, "g_true")
+
+    if g_pred.shape != g_true.shape:
+        raise ValueError(f"shape mismatch: g_pred {g_pred.shape} vs g_true {g_true.shape}")
+    if g_pred.shape[0] == 0:
+        raise ValueError("empty input: no samples to evaluate")
+
+    aucs = []
+    rs = []
+    ps = []
+    for j in range(g_pred.shape[1]):
+        g_pred_j, g_true_j = g_pred[:, j], g_true[:, j]
+
+        precision, recall, thresholds = precision_recall_curve(g_true_j, g_pred_j)
+        pr_auc_val = auc(recall, precision)
+
+        corr = scipy.stats.pearsonr(g_pred_j, g_true_j)
+
+        aucs.append(pr_auc_val)
+        rs.append(corr.statistic)
+        ps.append(corr.pvalue)
+    return rs, ps, aucs
+
+def concept_metrics_with_feature_matching(g_true, g_pred, groups_eval, feature_indices):
     statistics = []
     pvalues = []
     aucs = []
 
     for test_idx, group in enumerate(groups_eval):
-        #if add_labels and 'vs. rest' not in group and not group == 'any':
-        #    bias_space_idx = test_idx - len(sel_groups_eval) + 1
-        #else:
-        #    bias_space_idx = test_idx
-        #bias_space_idx = match_ids[test_idx]
-        #assert type(sel_groups_bias_space[bias_space_idx]) is not list
-        #feature_match = sel_groups_bias_space[bias_space_idx]
-
         feature_idx = feature_indices[test_idx]#feature_lbl.index(feature_match)
 
         precision, recall, thresh = precision_recall_curve(g_true[:, test_idx], g_pred[:, feature_idx])

@@ -215,7 +215,7 @@ def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_
     feature_matches = [sel_groups_bias_space[idx] for idx in match_ids]
     feature_indices = [feature_lbl.index(match) for match in feature_matches]
 
-    statistics, pvalues, aucs = utils.concept_metrics(g_true=g_true, g_pred=pred, groups_eval=groups_eval, feature_indices=feature_indices)
+    statistics, pvalues, aucs = utils.concept_metrics_with_feature_matching(g_true=g_true, g_pred=pred, groups_eval=groups_eval, feature_indices=feature_indices)
 
     # plot histograms for all test groups (1 or 0) against all predicted concepts, save plot
     model_name = model.replace('/', '_')

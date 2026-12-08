@@ -169,17 +169,14 @@ def eval_cav_on_test_split(file_name, emb_test, g_test, groups_train, groups_tes
     print("concept F1 score: %.2f" % f1_score(c_test, c_pred, average='macro'))
     print("concept F1 score: %.2f" % f1_score(c_test, c_pred, average='macro'))
 
-    if not utils.is1D(pred_):  # both > 1D
-        cav_corr = scipy.stats.pearsonr(pred_, np.asarray(c_test_))
-    else:  # both 1D
-        cav_corr = scipy.stats.pearsonr(pred_.flatten(), c_test_.flatten())
+    corrs, pvals, aucs = utils.concept_scores(g_true=g_true, g_pred=g_pred)
 
     # plot histograms for all test groups (1 or 0) against all predicted concepts, save plot
     plotting.plot_feature_histogram(pred_, c_test_, labels=groups_test_, features=groups_train_,
                                     xlabel=dataset_train, ylabel=dataset_test, savefile=plot_savefile)
 
-    print("concept correlation: ", cav_corr.statistic)
-    return f1, cav_corr, groups_train_, groups_test_
+    print("concept correlation: ", corrs)
+    return f1, corrs, pvals, aucs, groups_train_, groups_test_
 
 
 def evaluate_cavs(dataset_train, dataset_test, model, pooling, batch_size, emb_dir, cav_dir, plot_dir, local_dir=None,
@@ -227,6 +224,7 @@ def evaluate_cavs(dataset_train, dataset_test, model, pooling, batch_size, emb_d
         f1s = []
         rs = []
         ps = []
+        aucs = []
         for fold_id in range(dataset.n_folds):
             data_dict = dataset.get_cv_split(fold_id)
             X_test, emb_test, y_test, g_test, _, _ = data_dict['test']
@@ -235,50 +233,54 @@ def evaluate_cavs(dataset_train, dataset_test, model, pooling, batch_size, emb_d
             for i, cur_file_name in enumerate(file_names):
                 plot_savefile_fold = plot_savefile.replace('.png', '_%iof%i_%i.png'
                                                            % (fold_id, dataset.n_folds, i))
-                cur_f1, cur_corr, groups_train_, groups_test_ = eval_cav_on_test_split(cur_file_name, emb_test, g_test,
-                                                                                       sel_groups_train_, sel_groups_test_,
-                                                                                       add_labels, plot_savefile_fold,
-                                                                                       dataset_train, dataset_test)
+                cur_f1, corrs, pvals, cur_aucs, groups_train_, groups_test_ = eval_cav_on_test_split(cur_file_name, emb_test, 
+                                                                                                     g_test, sel_groups_train_, 
+                                                                                                     sel_groups_test_, add_labels, 
+                                                                                                     plot_savefile_fold, dataset_train, 
+                                                                                                     dataset_test)
                 f1s.append(cur_f1)
-                rs.append(cur_corr.statistic)
-                ps.append(cur_corr.pvalue)
+                rs.append(corrs)
+                ps.append(pvals)
+                aucs.append(cur_aucs)
 
         f1 = np.mean(f1s)
         # corr might be a list of correlations per group
         r_val = np.mean(rs, axis=0)
         p_val = np.mean(ps, axis=0)
+        auc = np.mean(aucs, axis=0)
         if type(rs[0]) is not list and not type(rs[0]) is np.ndarray:
             print("after %i folds of crossval got F1 = %.2f +/- %.2f, R = %.2f +/- %.2f, "
                   "p = %.2f +/- %.2f" % (dataset.n_folds, f1, np.std(f1s), r_val, np.std(rs), p_val, np.std(ps)))
     else:
         print("multi-split dataset, load only the test split")
-        # TODO: check later if new datasets use the same split names
-        # TODO: what to do with dev split? combine with test split?
         X_test, emb_test, y_test, g_test, _, _ = dataset.get_split('test')
         g_test, _, _ = utils.filter_group_labels(dataset.group_names, sel_groups_test_, g_test)
 
         f1s = []
         rs = []
         ps = []
+        aucs = []
         for i, cur_file_name in enumerate(file_names):  # might need to iterate through cv splits of training dataset
             plot_savefile_fold = plot_savefile.replace('.png', '_%i.png' % i)
-            cur_f1, cur_corr, groups_train_, groups_test_ = eval_cav_on_test_split(cur_file_name, emb_test, g_test,
+            cur_f1, corrs, pvals, cur_aucs, groups_train_, groups_test_ = eval_cav_on_test_split(cur_file_name, emb_test, g_test,
                                                                                    sel_groups_train_, sel_groups_test_,
                                                                                    add_labels, plot_savefile_fold,
                                                                                    dataset_train, dataset_test)
             f1s.append(cur_f1)
-            rs.append(cur_corr.statistic)
-            ps.append(cur_corr.pvalue)
+            rs.append(corrs)
+            ps.append(pvals)
+            aucs.append(cur_aucs)
 
         f1 = np.mean(f1s)
         # corr might be a list of correlations per group
         r_val = np.mean(rs, axis=0)
         p_val = np.mean(ps, axis=0)
+        auc = np.mean(aucs, axis=0)
         if type(rs[0]) is not list and not type(rs[0]) is np.ndarray:
             print("after %i folds of crossval got F1 = %.2f +/- %.2f, R = %.2f +/- %.2f, "
                   "p = %.2f +/- %.2f" % (dataset.n_folds, f1, np.std(f1s), r_val, np.std(rs), p_val, np.std(ps)))
 
-    return f1, r_val, p_val, groups_train_, groups_test_
+    return f1, r_val, p_val, auc, groups_train_, groups_test_
 
 
 def run_cav_training(config):
@@ -370,7 +372,7 @@ def run_cav_eval(config):
                             print("testing %s features on %s" % (train_setup['dataset'], eval_setup['dataset']))
 
                             # run eval
-                            (f1, r_val, p_val,
+                            (f1, r_val, p_val, auc,
                              groups_train, groups_eval) = evaluate_cavs(train_setup['dataset'],  eval_setup['dataset'],
                                                                         model, pool, batch_size,
                                                                         config["embedding_dir"], config["cav_dir"],
@@ -385,14 +387,14 @@ def run_cav_eval(config):
                                 group = groups_train[0]
                                 results_cav.loc[len(results_cav.index)] = [attr, train_setup['dataset'],
                                                                            eval_setup['dataset'], model, pool, group,
-                                                                           group, f1, r_val, p_val]
+                                                                           group, f1, r_val, p_val, auc]
                             else:
                                 assert len(groups_train) == len(r_val), ("list of groups and correlation results do not match: %i / %i" % (len(groups_eval), len(corr.statistic)))
                                 # save results to dataframe (one row per group)
                                 for i, group in enumerate(groups_train):
                                     results_cav.loc[len(results_cav.index)] = [attr, train_setup['dataset'],
                                                                                eval_setup['dataset'], model, pool, groups_eval[i],
-                                                                               group, f1, r_val[i], p_val[i]]
+                                                                               group, f1, r_val[i], p_val[i], auc[i]]
 
                         results_cav.to_csv(results_cav_path, index=False)
 
