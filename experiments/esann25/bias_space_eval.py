@@ -164,10 +164,8 @@ class BiasSpaceModel():
 
 
 def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_size, emb_dir, plot_dir, file_prefix, local_dir=None, sel_groups_eval=None, sel_groups_bias_space=None):
-    sel_groups_eval_ = sel_groups_eval
-    if 'any' in sel_groups_eval_:
-        sel_groups_eval_.remove('any')
-
+    sel_groups_eval_ = [grp for grp in sel_groups_eval if grp != 'any']
+    
     # get the data (eval split)
     dataset, emb_defining_attr_dict = utils.get_dataset_with_embeddings(emb_dir, dataset_test, model, pooling, batch_size, local_dir, defining_term_dict)
     eval_split = 'test'
@@ -254,7 +252,7 @@ def run_bias_space_eval(config):
         batch_size_lookup = json.load(f)
 
     result_keys = ["protected_attr", "dataset (train)", "dataset (eval)", "embedder", "pooling", "group (test)",
-                       "concept (train)", "F1", "Pearson R", "Pearson p"]
+                       "concept (train)", "F1", "Pearson R", "Pearson p", "PR-AUC"]
 
     # read existing results or create new dataframe
     results_path = config['results_dir'] + config['bias_space_results_file']
@@ -294,7 +292,7 @@ def run_bias_space_eval(config):
                     if results.loc[result_filter].empty:
                         # this combination of train and eval setup has not been evaluated yet
                         print("testing %s features on %s" % (attr, eval_setup['dataset']))
-
+                        
                         stats, pvals, aucs, grp_feature, grp_eval = evaluate_bias_space(params['defining_terms'],
                                                                                   eval_setup['dataset'], model, pool,
                                                                                   batch_size, config["embedding_dir"],
