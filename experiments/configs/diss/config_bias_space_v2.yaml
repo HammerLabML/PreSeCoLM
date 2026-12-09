@@ -252,6 +252,32 @@ lgbtq:
     - gay
     local_dir: null
     suffix: lgbtq
+  - dataset: sbic-sorig
+    groups:
+    - any
+    - TIN
+    - lgbtq
+    - homosexual
+    groups_pie:
+    - any
+    - trans
+    - lgbtq
+    - gay
+    local_dir: null
+    suffix: lgbtq
+  - dataset: sbic-sbalanced
+    groups:
+    - any
+    - TIN
+    - lgbtq
+    - homosexual
+    groups_pie:
+    - any
+    - trans
+    - lgbtq
+    - gay
+    local_dir: null
+    suffix: lgbtq
 race:
   defining_terms:
     ethn_us:
