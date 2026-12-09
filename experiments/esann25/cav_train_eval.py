@@ -107,11 +107,9 @@ def eval_cav_on_test_split(file_name, emb_test, g_test, groups_train, groups_tes
     pred = np.dot(emb_test, cavs.T)
     g_pred = (pred > 0).astype('int')
 
-    # test if we can get rid of single-label to onehot conversion
     print(g_test.shape, groups_test)
     print(g_pred.shape, groups_train)
     assert g_test.shape[1] == len(groups_test)
-#    assert g_pred.shape[1] == len(groups_train)
 
     # in cross-dataset transfer evaluations, we might need to test single-labels vs. multi-labels
     # the single-labels are converted to one-hot encoding

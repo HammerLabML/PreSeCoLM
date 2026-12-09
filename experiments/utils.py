@@ -234,12 +234,12 @@ def is1D(x):
     return x.ndim==1 or x.shape[1] == 1
 
 
-def is_onehot(y):
+def is_binary_multilabel(y):
     return type(y) == np.ndarray and y.ndim >= 2 and y.shape[1] > 1 and np.min(y) == 0 and np.max(y) == 1
 
 
 def get_number_of_classes(y):
-    multi_label = is_onehot(y)
+    multi_label = is_binary_multilabel(y)
     if multi_label:
         n_classes = y.shape[1]
     else:
