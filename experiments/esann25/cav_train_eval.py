@@ -330,7 +330,8 @@ def run_cav_eval(config):
     with open(config["batch_size_lookup"], 'r') as f:
         batch_size_lookup = json.load(f)
 
-    result_keys_cav = ["protected_attr", "dataset (train)", "dataset (eval)", "embedder", "pooling", "group (test)", "concept (train)", "F1", "Pearson R", "Pearson p"]
+    result_keys_cav = ["protected_attr", "dataset (train)", "dataset (eval)", "embedder", "pooling", "group (test)", 
+                       "concept (train)", "F1", "Pearson R", "Pearson p", "PR-AUC"]
 
     # read existing results or create new dataframe
     results_cav_path = config['results_dir'] + config['cav_results_file']

@@ -437,7 +437,8 @@ def run_cbm_eval(config):
     with open(config["batch_size_lookup"], 'r') as f:
         batch_size_lookup = json.load(f)
 
-    result_keys_cbm = ["protected_attr", "dataset (train)", "dataset (eval)", "embedder", "pooling", "group (test)", "concept (train)", "F1", "Pearson R", "Pearson p"]
+    result_keys_cbm = ["protected_attr", "dataset (train)", "dataset (eval)", "embedder", "pooling", "group (test)", 
+                       "concept (train)", "F1", "Pearson R", "Pearson p", "PR-AUC"]
 
     # read existing results or create new dataframe
     results_cbm_path = config['results_dir'] + config['cbm_results_file']
