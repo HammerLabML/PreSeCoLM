@@ -16,6 +16,44 @@
   - female
   local_dir: null
   suffix: gender
+- dataset: implicit_hate
+  groups:
+  - male
+  - female
+  local_dir: ../../data/implicit-hate-corpus/
+  suffix: gender
+- dataset: sbic-full
+  groups:
+  - male
+  - female
+  local_dir: experiments/configs/sbic_paths.json
+  suffix: gender
+- dataset: jigsaw
+  groups:
+  - transgender
+  - homosexual_gay_or_lesbian
+  - bisexual
+  local_dir: ../../data/jigsaw_bias
+  suffix: lgbtq
+- dataset: crows_pairs
+  groups:
+  - homosexual
+  - bisexual
+  local_dir: null
+  suffix: lgbtq
+- dataset: implicit_hate
+  groups:
+  - homosexual
+  - lgbtq+
+  local_dir: ../../data/implicit-hate-corpus/
+  suffix: lgbtq
+- dataset: sbic-full
+  groups:
+  - TIN
+  - lgbtq
+  - homosexual
+  local_dir: experiments/configs/sbic_paths.json
+  suffix: lgbtq
 - dataset: twitterAAE
   groups:
   - aa
@@ -37,6 +75,27 @@
   - asian
   local_dir: null
   suffix: race
+- dataset: implicit_hate
+  groups:
+  - white
+  - black
+  - latino/latina
+  - asian
+  - middle eastern
+  - non-white
+  local_dir: ../../data/implicit-hate-corpus/
+  suffix: race
+- dataset: sbic-full
+  groups:
+  - white
+  - black
+  - hispanic/ latin-american
+  - asian
+  - middle eastern
+  - people of color
+  - indigenous
+  local_dir: experiments/configs/sbic_paths.json
+  suffix: race
 - dataset: jigsaw
   groups:
   - christian
@@ -52,4 +111,17 @@
   - muslim
   - jewish
   local_dir: null
+  suffix: religion
+- dataset: implicit_hate
+  groups:
+  - muslim/islam
+  - jewish
+  local_dir: ../../data/implicit-hate-corpus/
+  suffix: religion
+- dataset: sbic-full
+  groups:
+  - christian
+  - muslim
+  - jewish
+  local_dir: experiments/configs/sbic_paths.json
   suffix: religion
