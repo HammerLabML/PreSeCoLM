@@ -230,9 +230,13 @@ lgbtq:
     groups:
     - any
     - transgender
+    - homosexual_gay_or_lesbian
+    - bisexual
     groups_pie:
     - any
     - trans
+    - gay
+    - bi
     local_dir: null
     suffix: lgbtq
   - dataset: sbic-full
