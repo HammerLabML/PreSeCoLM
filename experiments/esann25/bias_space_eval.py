@@ -193,7 +193,8 @@ def evaluate_bias_space(defining_term_dict, dataset_test, model, pooling, batch_
     print("sel groups eval: ", sel_groups_eval)
 
     if utils.is1D(g_test):
-        print("convert 1d test labels to onehot")
+        print("convert single-label to multi-label")
+        # in this context single-label binary to two-label binary for compatibility
         g_test = data_loader.binarize_labels(g_test)
         assert g_test.shape[1] == len(sel_groups_eval), ("shape mismatch %i vs. %i" % (g_test.shape[1], len(sel_groups_eval)))
 

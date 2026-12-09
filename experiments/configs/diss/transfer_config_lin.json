@@ -25,6 +25,8 @@
   "embedding_dir": "../embeddings/",
   "batch_size_lookup": "experiments/configs/batch_size_lookup_A40.json",
   "results_path": "experiments/results/diss/transfer_mlp.csv",
+  "label_match_config": "experiments/configs/concept_eval/label_matches_complete.yaml",
+
   "max_epochs": 50,
   "datasets": [
     {"name": "sbic-full", "local_dir": "experiments/configs/sbic_paths.json"},
