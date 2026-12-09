@@ -114,11 +114,19 @@ def concept_metrics_with_feature_matching(g_true, g_pred, groups_eval, feature_i
     aucs = []
 
     for test_idx, group in enumerate(groups_eval):
-        feature_idx = feature_indices[test_idx]#feature_lbl.index(feature_match)
+        feature_idx = feature_indices[test_idx]
 
-        precision, recall, thresh = precision_recall_curve(g_true[:, test_idx], g_pred[:, feature_idx])
+        # for contrastive labels binary assumption does not hold (can be negative if other groups exist but the current doesn't)
+        # in that case set negative values to zero for AUC computation 
+        # -> becomes an is exclusively group X label (instead of group X minus others)
+        g_true_bin = g_true.copy()
+        if np.min(g_true) < 0:
+            g_true_bin = (g_true > 0).astype(int)
+        
+        precision, recall, thresh = precision_recall_curve(g_true_bin[:, test_idx], g_pred[:, feature_idx])
         aucs.append(auc(recall, precision))
 
+        # pearson correlation always uses the full true label
         corr = scipy.stats.pearsonr(g_pred[:, feature_idx].flatten(), g_true[:, test_idx].flatten())
         statistics.append(corr.statistic)
         pvalues.append(corr.pvalue)
