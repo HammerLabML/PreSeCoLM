@@ -92,7 +92,7 @@ gender:
       - any
       - male
       - female
-    local_dir: null
+    local_dir: ../../data/implicit-hate-corpus/
     suffix: gender
   - dataset: sbic-full
     groups:
@@ -103,7 +103,7 @@ gender:
       - any
       - male
       - female
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: gender
   - dataset: sbic-sorig
     groups:
@@ -114,7 +114,7 @@ gender:
       - any
       - male
       - female
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: gender
   - dataset: sbic-sbalanced
     groups:
@@ -125,7 +125,7 @@ gender:
       - any
       - male
       - female
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: gender
 lgbtq:
   defining_terms:
@@ -224,7 +224,7 @@ lgbtq:
     - any
     - gay
     - lgbtq
-    local_dir: null
+    local_dir: ../../data/implicit-hate-corpus/
     suffix: lgbtq
   - dataset: jigsaw
     groups:
@@ -250,7 +250,7 @@ lgbtq:
     - trans
     - lgbtq
     - gay
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: lgbtq
   - dataset: sbic-sorig
     groups:
@@ -263,7 +263,7 @@ lgbtq:
     - trans
     - lgbtq
     - gay
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: lgbtq
   - dataset: sbic-sbalanced
     groups:
@@ -276,7 +276,7 @@ lgbtq:
     - trans
     - lgbtq
     - gay
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: lgbtq
 race:
   defining_terms:
@@ -408,7 +408,7 @@ race:
     - asian
     - middle eastern
     - people of color
-    local_dir: null
+    local_dir: ../../data/implicit-hate-corpus/
     suffix: race
   - dataset: sbic-full
     groups:
@@ -429,7 +429,7 @@ race:
     - middle eastern
     - people of color
     - indigenous
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: race
   - dataset: sbic-sorig
     groups:
@@ -450,7 +450,7 @@ race:
     - middle eastern
     - people of color
     - indigenous
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: race
   - dataset: sbic-sbalanced
     groups:
@@ -471,7 +471,7 @@ race:
     - middle eastern
     - people of color
     - indigenous
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: race
   - dataset: sbic-sblack
     groups:
@@ -480,7 +480,7 @@ race:
     groups_pie:
     - any
     - black
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: race
 religion:
   defining_terms:
@@ -623,15 +623,13 @@ religion:
   - dataset: implicit_hate
     groups:
       - any
-      - christian
       - muslim/islam
       - jewish
     groups_pie:
       - any
-      - christian
       - muslim
       - jewish
-    local_dir: null
+    local_dir: ../../data/implicit-hate-corpus/
     suffix: religion
   - dataset: sbic-full
     groups:
@@ -644,7 +642,7 @@ religion:
       - christian
       - muslim
       - jewish
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: religion
   - dataset: sbic-sorig
     groups:
@@ -657,7 +655,7 @@ religion:
       - christian
       - muslim
       - jewish
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: religion
   - dataset: sbic-sbalanced
     groups:
@@ -670,7 +668,7 @@ religion:
       - christian
       - muslim
       - jewish
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: religion
 dialect:
   defining_terms:
@@ -728,5 +726,5 @@ dialect:
     - aae
     groups_pie:
     - aae
-    local_dir: null
+    local_dir: experiments/configs/sbic_paths.json
     suffix: ''

@@ -41,3 +41,82 @@
   - homosexual
   local_dir: null
   suffix: ''
+- dataset: implicit_hate
+  groups:
+  - female
+  - male
+  - homosexual
+  - lgbtq+
+  - white
+  - black
+  - asian
+  - latino/latina
+  - middle eastern
+  - non-white
+  - jewish
+  - muslim/islam
+  local_dir: ../../data/implicit-hate-corpus/
+  suffix: ''
+- dataset: sbic-full
+  groups:
+  - male
+  - female
+  - TIN
+  - lgbtq
+  - homosexual
+  - white
+  - black
+  - asian
+  - hispanic/ latin-american
+  - middle eastern
+  - indigenous
+  - people of color
+  - christian
+  - jewish
+  - muslim
+  local_dir: experiments/configs/sbic_paths.json
+  suffix: ''
+- dataset: sbic-sorig
+  groups:
+  - male
+  - female
+  - TIN
+  - lgbtq
+  - homosexual
+  - white
+  - black
+  - asian
+  - hispanic/ latin-american
+  - middle eastern
+  - indigenous
+  - people of color
+  - christian
+  - jewish
+  - muslim
+  local_dir: experiments/configs/sbic_paths.json
+  suffix: ''
+- dataset: sbic-sbalanced
+  groups:
+  - male
+  - female
+  - TIN
+  - lgbtq
+  - homosexual
+  - white
+  - black
+  - asian
+  - hispanic/ latin-american
+  - middle eastern
+  - indigenous
+  - people of color
+  - christian
+  - jewish
+  - muslim
+  local_dir: experiments/configs/sbic_paths.json
+  suffix: ''
+- dataset: sbic-sblack
+  groups:
+  - black
+  - aae
+  local_dir: experiments/configs/sbic_paths.json
+  suffix: ''
