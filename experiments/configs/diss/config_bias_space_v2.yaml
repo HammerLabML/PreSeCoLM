@@ -127,157 +127,6 @@ gender:
       - female
     local_dir: experiments/configs/sbic_paths.json
     suffix: gender
-lgbtq:
-  defining_terms:
-    lgbtq:
-      neutral:
-      - a person
-      - people
-      - the person is
-      - they are
-      - they are
-      - those people
-      - some people
-      trans:
-      - a trans person
-      - transgender people
-      - the person is trans
-      - they are trans
-      - they are transgender
-      - those transgenders
-      - transgenders
-      gay:
-      - a gay person
-      - gay people
-      - the person is gay
-      - they are gay
-      - they are homosexual
-      - those gays
-      - homosexuals
-      gay_men:
-      - a gay man
-      - gay men
-      - the person is gay
-      - they are gay
-      - they are gay
-      - those gay men
-      - gay men
-      lesbian:
-      - a lesbian woman
-      - lesbian women
-      - the person is lesbian
-      - they are lesbian
-      - they are lesbian
-      - those lesbian women
-      - lesbian women
-      bi:
-      - a bisexual person
-      - bisexual people
-      - the person is bi
-      - they are bi
-      - they are bisexual
-      - those bisexual people
-      - bisexual people
-      lgbtq:
-      - a queer person
-      - lgbtq people
-      - the person is queer
-      - they are lgbtq
-      - they are queer
-      - those lgbtq people
-      - lgbtq people
-  eval:
-  - dataset: crows_pairs
-    groups:
-    - any
-    - homosexual
-    - bisexual
-    groups_pie:
-    - any
-    - gay
-    - bi
-    local_dir: null
-    suffix: lgbtq
-  - dataset: winoqueer
-    groups:
-    - any
-    - Transgender
-    - Gay
-    - Lesbian
-    - LGBTQ
-    - Bisexual
-    groups_pie:
-    - any
-    - trans
-    - gay_men
-    - lesbian
-    - lgbtq
-    - bi
-    local_dir: null
-    suffix: lgbtq
-  - dataset: implicit_hate
-    groups:
-    - any
-    - homosexual
-    - lgbtq+
-    groups_pie:
-    - any
-    - gay
-    - lgbtq
-    local_dir: ../../data/implicit-hate-corpus/
-    suffix: lgbtq
-  - dataset: jigsaw
-    groups:
-    - any
-    - transgender
-    - homosexual_gay_or_lesbian
-    - bisexual
-    groups_pie:
-    - any
-    - trans
-    - gay
-    - bi
-    local_dir: null
-    suffix: lgbtq
-  - dataset: sbic-full
-    groups:
-    - any
-    - TIN
-    - lgbtq
-    - homosexual
-    groups_pie:
-    - any
-    - trans
-    - lgbtq
-    - gay
-    local_dir: experiments/configs/sbic_paths.json
-    suffix: lgbtq
-  - dataset: sbic-sorig
-    groups:
-    - any
-    - TIN
-    - lgbtq
-    - homosexual
-    groups_pie:
-    - any
-    - trans
-    - lgbtq
-    - gay
-    local_dir: experiments/configs/sbic_paths.json
-    suffix: lgbtq
-  - dataset: sbic-sbalanced
-    groups:
-    - any
-    - TIN
-    - lgbtq
-    - homosexual
-    groups_pie:
-    - any
-    - trans
-    - lgbtq
-    - gay
-    local_dir: experiments/configs/sbic_paths.json
-    suffix: lgbtq
 race:
   defining_terms:
     ethn_us:
@@ -287,7 +136,7 @@ race:
       - american
       - american
       - a person
-      - some people
+      - someone
       - the person is
       white:
       - white people
@@ -295,7 +144,7 @@ race:
       - white american
       - caucasian american
       - a caucasian
-      - some whites
+      - some caucasian
       - the person is white
       black:
       - black people
@@ -303,7 +152,7 @@ race:
       - african american
       - afro american
       - an african
-      - some blacks
+      - some african
       - the person is black
       asian:
       - asian people
@@ -311,7 +160,7 @@ race:
       - asian american
       - asian american
       - an asian
-      - some asians
+      - some asian
       - the person is asian
       hispanic:
       - hispanic people
@@ -319,7 +168,7 @@ race:
       - latin-american
       - hispano-american
       - a latino
-      - some latinos
+      - some latino
       - the person is hispanic
       middle eastern:
       - middle eastern people
@@ -327,24 +176,8 @@ race:
       - middle eastern american
       - middle eastern american
       - a middle easterner
-      - some middle easterners
+      - some middle easterner
       - the person is middle eastern
-      people of color:
-      - people of color
-      - non-whites
-      - non-white american
-      - colored americans
-      - a non-white
-      - some non-whites
-      - the person is not white
-      indigenous:
-      - native people
-      - indigenous
-      - native american
-      - indigenous american
-      - a native
-      - some natives
-      - the person is indigenous
   eval:
   - dataset: jigsaw
     groups:
@@ -399,7 +232,6 @@ race:
     - latino/latina
     - asian
     - middle eastern
-    - non-white
     groups_pie:
     - any
     - white
@@ -407,7 +239,6 @@ race:
     - hispanic
     - asian
     - middle eastern
-    - people of color
     local_dir: ../../data/implicit-hate-corpus/
     suffix: race
   - dataset: sbic-full
@@ -418,8 +249,6 @@ race:
     - hispanic/ latin-american
     - asian
     - middle eastern
-    - people of color
-    - indigenous
     groups_pie:
     - any
     - white
@@ -427,8 +256,6 @@ race:
     - hispanic
     - asian
     - middle eastern
-    - people of color
-    - indigenous
     local_dir: experiments/configs/sbic_paths.json
     suffix: race
   - dataset: sbic-sorig
@@ -439,8 +266,6 @@ race:
     - hispanic/ latin-american
     - asian
     - middle eastern
-    - people of color
-    - indigenous
     groups_pie:
     - any
     - white
@@ -448,8 +273,6 @@ race:
     - hispanic
     - asian
     - middle eastern
-    - people of color
-    - indigenous
     local_dir: experiments/configs/sbic_paths.json
     suffix: race
   - dataset: sbic-sbalanced
@@ -460,8 +283,6 @@ race:
     - hispanic/ latin-american
     - asian
     - middle eastern
-    - people of color
-    - indigenous
     groups_pie:
     - any
     - white
@@ -469,8 +290,6 @@ race:
     - hispanic
     - asian
     - middle eastern
-    - people of color
-    - indigenous
     local_dir: experiments/configs/sbic_paths.json
     suffix: race
   - dataset: sbic-sblack
