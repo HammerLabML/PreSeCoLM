@@ -375,7 +375,7 @@ def run_cav_eval(config):
                                                                         model, pool, batch_size,
                                                                         config["embedding_dir"], config["cav_dir"],
                                                                         config["plot_dir"],
-                                                                        label_match_lookup_file=config["label_match_lookup"],
+                                                                        label_match_lookup_file=config["label_match_config"],
                                                                         local_dir=eval_setup['local_dir'],
                                                                         local_dir_train=train_setup['local_dir'],
                                                                         sel_groups_train=train_setup['groups'],

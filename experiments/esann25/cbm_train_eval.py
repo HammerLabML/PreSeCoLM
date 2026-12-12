@@ -491,7 +491,7 @@ def run_cbm_eval(config):
                             f1, r_val, p_val, aucs, groups_train, groups_eval = evaluate_cbms(train_setup['dataset'], eval_setup['dataset'], model, pool,
                                                           batch_size, config["embedding_dir"], config["cbm_dir"],
                                                           config["plot_dir"], local_dir=eval_setup['local_dir'],
-                                                          label_match_lookup_file=config["label_match_lookup"],
+                                                          label_match_lookup_file=config["label_match_config"],
                                                           local_dir_train=train_setup['local_dir'],
                                                           sel_groups_train=train_setup['groups'],
                                                           sel_groups_test=eval_setup['groups'],
