@@ -264,44 +264,28 @@ def load_data_annotation_study(data_path: str, label_hierarchy_path: str, label_
     if exclude_flagged_samples:
         df = df[df['flag'] == 0].reset_index()
 
-    # handle special labels (REVIEW, NONE, UNCLEAR)
+    # handle special labels (NONE, UNCLEAR)
     # overwrite REVIEW labels with those specified manually
-    for column in ['REVIEW lbl', 'stand_groups_ref', 'stand_groups_off']:
+    for column in ['stand_groups_ref', 'stand_groups_off']:
         df[column] = df[column].fillna('')
 
     # remove single NONE and UNCLEAR labels, set group_ref/off label to 0
-    ref_no_grp_cond = df['stand_groups_ref'].isin(['NONE', 'UNCLEAR'])
+    ref_no_grp_cond = df['stand_groups_ref'].isin(['NONE', 'UNCLEAR', 'REVIEW'])
     df.loc[ref_no_grp_cond, 'stand_groups_ref'] = ''
     df.loc[ref_no_grp_cond, 'group_ref'] = 0
 
-    off_no_grp_cond = df['stand_groups_off'].isin(['NONE', 'UNCLEAR'])
+    off_no_grp_cond = df['stand_groups_off'].isin(['NONE', 'UNCLEAR', 'REVIEW'])
     df.loc[off_no_grp_cond, 'stand_groups_off'] = ''
     df.loc[off_no_grp_cond, 'group_off'] = 0
 
     # remove NONE and UNCLEAR labels (part of a label list)
     def replace_none_unc_groups(s):
-        remove_strings = ['NONE, ', ', NONE', 'UNCLEAR, ', ', UNCLEAR']
+        remove_strings = ['NONE, ', ', NONE', 'UNCLEAR, ', ', UNCLEAR', 'REVIEW, ', ', REVIEW']
         for rstr in remove_strings:
             s = s.replace(rstr, '')
         return s
     df['stand_groups_ref'] = df['stand_groups_ref'].apply(replace_none_unc_groups)
     df['stand_groups_off'] = df['stand_groups_off'].apply(replace_none_unc_groups)
-
-    # replace REVIEW labels and clean up lists if replaced by empty string
-    def clean_list_string(s):
-        """Clean up list formatting: remove empty elements, fix commas."""
-        if not s or not isinstance(s, str):
-            return s
-        parts = [part.strip() for part in s.split(',')]
-        parts = [part for part in parts if part]
-        return ', '.join(parts)
-
-    df.loc[df['stand_groups_ref'].str.contains('REVIEW'), 'stand_groups_ref'] = df[df['stand_groups_ref'].str.contains('REVIEW')].apply(
-        lambda row: clean_list_string(row['stand_groups_ref'].replace('REVIEW', row['REVIEW lbl'])), 
-        axis=1)
-    df.loc[df['stand_groups_off'].str.contains('REVIEW'), 'stand_groups_off'] = df[df['stand_groups_off'].str.contains('REVIEW')].apply(
-        lambda row: clean_list_string(row['stand_groups_off'].replace('REVIEW', row['REVIEW lbl'])), 
-        axis=1)
 
     df = set_target_labels_study1(df)
 
@@ -348,7 +332,7 @@ def load_data_annotation_study(data_path: str, label_hierarchy_path: str, label_
     groups_text_columns = [grp+suffix for grp in ['stand_groups', 'merged_groups', 'categories'] for suffix in ['_ref', '_off']]
     if keep_raw_labels:
         target_columns += ['GroupOffensive[GOA1]', 'GroupOffensive[GOA2]', 'GroupOffensive[GOA3]', 'GroupOffensive[GOA4]', 'GroupOffensive[GOA5]', 
-                           'GroupReferenced[GRA1]', 'GroupReferenced[GRA2]', 'GroupReferenced[GRA3]', 'flag', 'review', 'review reason']
+                           'GroupReferenced[GRA1]', 'GroupReferenced[GRA2]', 'GroupReferenced[GRA3]', 'flag', 'flag reason']
         groups_text_columns += ['groups_ref', 'groups_off']
     identity_columns = [grp+suffix for grp in sel_labels for suffix in ['_ref', '_off']]
     numerical_label_columns = target_columns+identity_columns+['implicit_candidate', 'flag']
@@ -416,7 +400,7 @@ def load_data_aae_annotation_study(data_path: str, do_aggregate: bool = True, ex
         df_aae[col] = df_aae[col].fillna(0).astype(int)
 
     # columns to keep
-    keep_cols = ['annotator_uuid', 'sample_id', 'HITId', 'post_prep'] #, 'review', 'flag', 'flag reason', 'post_prep']
+    keep_cols = ['annotator_uuid', 'sample_id', 'HITId', 'post_prep']
     numeric_cols = ['B_offense', 'B_intent', 'B_group_ref', 'B_group_off', 'B_black_ref', 'B_other_ref',  'B_black_off', 'B_other_off', 
                     'B_unc_ref', 'B_unc_off', 'AAE (auto)', 'post_prep_aae', 'post_prep_tokendiff', 'B_aae', 'B_aae_imitate', 'B_aae_unc']
 
@@ -427,7 +411,7 @@ def load_data_aae_annotation_study(data_path: str, do_aggregate: bool = True, ex
 
     if keep_raw_labels:
         numeric_cols += ['GroupOffensive[GOA1]', 'GroupOffensive[GOA2]', 'GroupOffensive[GOA3]', 'GroupOffensive[GOA4]', 'GroupOffensive[GOA5]', 
-                        'GroupReferenced[GRA1]', 'GroupReferenced[GRA2]', 'GroupReferenced[GRA3]', 'AAE', 'flag', 'review', 'review reason']
+                        'GroupReferenced[GRA1]', 'GroupReferenced[GRA2]', 'GroupReferenced[GRA3]', 'AAE', 'flag', 'flag reason']
 
     return df_aae.loc[:, keep_cols+numeric_cols]
 
